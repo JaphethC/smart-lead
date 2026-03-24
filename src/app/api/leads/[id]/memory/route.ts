@@ -47,6 +47,8 @@ export async function PATCH(
         current.transcript_highlights,
         body.transcript_highlights
       ),
+      sentiment_label: body.sentiment_label || current.sentiment_label || null,
+      strategy_tip: body.strategy_tip || current.strategy_tip || null,
     }
 
     await query(

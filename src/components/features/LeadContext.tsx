@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { Lead } from '@/lib/leads'
-import { useLeadMemory } from '@/lib/useLeadMemory'
+import { useLeadMemory, useAgentPhone } from '@/lib/useLeadMemory'
 
 interface LeadContextProps {
   lead: Lead
@@ -11,6 +11,7 @@ type Tab = 'overview' | 'actions'
 
 export default function LeadContext({ lead }: LeadContextProps) {
   const { memory, isLive } = useLeadMemory(lead.id)
+  const agentPhone = useAgentPhone()
   const [activeTab, setActiveTab] = useState<Tab>('overview')
   const [callLoading, setCallLoading] = useState(false)
   const [emailLoading, setEmailLoading] = useState(false)
@@ -27,7 +28,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
       const res = await fetch('/api/call', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: lead.phone, name: lead.name, leadId: lead.id }),
+        body: JSON.stringify({ to: lead.phone, name: lead.name, leadId: lead.id, agentPhone }),
       })
       const data = await res.json()
       if (res.ok) showToast(data.message || `Call bridge established with ${lead.name}`)
@@ -311,18 +312,40 @@ export default function LeadContext({ lead }: LeadContextProps) {
       {activeTab === 'actions' && (
         <div className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-5">
 
-          {/* Sentiment bar */}
-          <div className="space-y-2 pb-2">
-            <div className="flex justify-between text-[10px] font-label uppercase tracking-widest">
-              <span className="text-slate-500">Sentiment: {lead.sentiment || 'Enthusiastic'}</span>
-              <span className="text-primary">{lead.sentimentPct || 88}% Match</span>
+          {/* Sentiment — AI label + match bar */}
+          <div className="space-y-3 pb-1">
+            <div className="flex items-center gap-3">
+              {memory.sentiment_label ? (
+                <span
+                  className={`px-3 py-1 rounded-full font-label text-[10px] uppercase tracking-widest font-bold border ${
+                    memory.sentiment_label === 'High Intent'
+                      ? 'bg-primary/10 text-primary border-primary/30'
+                      : memory.sentiment_label === 'Frustrated'
+                      ? 'bg-red-500/10 text-red-400 border-red-500/30'
+                      : 'bg-slate-700/50 text-slate-400 border-slate-600/30'
+                  }`}
+                >
+                  {memory.sentiment_label === 'High Intent' && '🔥 '}
+                  {memory.sentiment_label === 'Frustrated' && '⚡ '}
+                  {memory.sentiment_label}
+                </span>
+              ) : (
+                <span className="px-3 py-1 rounded-full font-label text-[10px] uppercase tracking-widest bg-slate-700/40 text-slate-500 border border-slate-600/30">
+                  {lead.sentiment || 'Analyzing…'}
+                </span>
+              )}
+              <span className="font-label text-[10px] text-slate-500 uppercase tracking-widest ml-auto">
+                {lead.sentimentPct || 88}% Match
+              </span>
             </div>
             <div className="h-1.5 w-full bg-surface-container-highest rounded-full overflow-hidden">
               <div
                 className="h-full rounded-full shadow-[0_0_10px_rgba(16,185,129,0.3)] transition-all duration-700"
                 style={{
                   width: `${lead.sentimentPct || 88}%`,
-                  background: 'linear-gradient(90deg, #10b981, #4edea3)',
+                  background: memory.sentiment_label === 'Frustrated'
+                    ? 'linear-gradient(90deg, #ef4444, #f97316)'
+                    : 'linear-gradient(90deg, #10b981, #4edea3)',
                 }}
               />
             </div>
@@ -364,6 +387,17 @@ export default function LeadContext({ lead }: LeadContextProps) {
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+
+          {/* Strategy Tip — single Gemini recommendation */}
+          {memory.strategy_tip && (
+            <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4 flex gap-3">
+              <span className="material-symbols-outlined text-amber-400 text-sm shrink-0 mt-0.5" style={{ fontVariationSettings: "'FILL' 1" }}>tips_and_updates</span>
+              <div>
+                <p className="font-label text-[10px] text-amber-400 uppercase tracking-widest mb-1">AI Strategy Tip</p>
+                <p className="text-xs text-on-surface leading-relaxed">{memory.strategy_tip}</p>
+              </div>
             </div>
           )}
 

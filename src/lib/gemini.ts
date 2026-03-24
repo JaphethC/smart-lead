@@ -3,7 +3,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai'
 function getClient() {
   const apiKey = process.env.GEMINI_API_KEY
   if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured.')
+    throw new Error('GEMINI_API_KEY is not configured. Add it in Secrets.')
   }
   return new GoogleGenerativeAI(apiKey)
 }
@@ -14,100 +14,113 @@ export interface ExtractedMemory {
   specific_needs: string[]
   facts: string[]
   suggested_tips: string[]
+  sentiment_label: 'High Intent' | 'Just Browsing' | 'Frustrated' | null
+  strategy_tip: string | null
 }
 
-const MODEL = 'gemini-2.0-flash'
+const MODEL = 'gemini-2.5-flash'
+
+const SYSTEM_PROMPT = `You are a high-end Real Estate Strategy Agent operating in Springfield, MO. Analyze the provided text (Email or Call Transcript) and return a JSON object to update the Lead's intelligence profile.
+
+SPRINGFIELD, MO CONTEXT:
+- Neighborhoods to detect: Rountree, Galloway Village, Phelps Grove, Grant Beach, Midtown, Brentwood, Meador Park, C-Street Corridor, Republic Road Corridor, South Campbell, East Battlefield, OTC area, MSU campus area, Sunshine/National
+- School Districts: Springfield Public Schools (SPS), Willard, Republic, Nixa, Ozark, Kickapoo, Glendale, Hillcrest, Central
+- Major Employers: CoxHealth, Mercy Hospital, Missouri State University (MSU), Ozarks Technical Community College (OTC), Bass Pro / Big Cedar, O'Reilly Auto Parts HQ, Great Southern Bancorp
+- Regional parks: Sequiota Park, Nathanael Greene Park, Doling Park, Fantastic Caverns corridor
+
+EXTRACTION RULES:
+- Financials: Any budget range, pre-approval amount, or down payment mention
+- Geography: Springfield-specific neighborhoods, zip codes (65804, 65807, etc.), or landmarks
+- Features: Must-haves like fenced yard, walk-out basement, shop/barn, 3-car garage, main-floor master, finished basement
+- Personal Context: Names of pets (critical for yard/park suggestions), children's ages (critical for school district), employers (critical for commute analysis)
+- Sentiment: Classify as exactly one of: "High Intent", "Just Browsing", or "Frustrated"
+- Strategy Tip: ONE highly specific, hyper-local action for the agent to take RIGHT NOW`
+
+const OUTPUT_SCHEMA = `{
+  "budget": "dollar range or pre-approval amount or null",
+  "neighborhoods": ["Springfield MO neighborhoods/areas mentioned"],
+  "specific_needs": ["must-have property features"],
+  "facts": ["key facts: family size, pets with names, employer, timeline, motivation"],
+  "suggested_tips": ["2-3 specific talking points for the agent based on detected needs"],
+  "sentiment_label": "High Intent | Just Browsing | Frustrated",
+  "strategy_tip": "ONE hyper-specific next action, e.g.: 'They have a golden retriever named Max — text the new listing at 432 E Rountree Dr with the fenced half-acre and mention it's 2 blocks from Sequiota Park'"
+}`
+
+function parseGeminiJson(raw: string): ExtractedMemory {
+  const cleaned = raw
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim()
+  const parsed = JSON.parse(cleaned)
+  return {
+    budget: parsed.budget ?? null,
+    neighborhoods: Array.isArray(parsed.neighborhoods) ? parsed.neighborhoods : [],
+    specific_needs: Array.isArray(parsed.specific_needs) ? parsed.specific_needs : [],
+    facts: Array.isArray(parsed.facts) ? parsed.facts : [],
+    suggested_tips: Array.isArray(parsed.suggested_tips) ? parsed.suggested_tips : [],
+    sentiment_label: parsed.sentiment_label ?? null,
+    strategy_tip: parsed.strategy_tip ?? null,
+  }
+}
 
 export async function extractMemoryFromEmail(
   emailBody: string,
   leadName: string
 ): Promise<ExtractedMemory> {
   const client = getClient()
-  const model = client.getGenerativeModel({ model: MODEL })
+  const model = client.getGenerativeModel({
+    model: MODEL,
+    systemInstruction: SYSTEM_PROMPT,
+  })
 
-  const prompt = `You are an AI assistant for a luxury real estate agent. Analyze this email from a lead named "${leadName}" and extract structured intelligence.
+  const prompt = `Analyze this inbound EMAIL from lead "${leadName}" and extract structured intelligence.
 
-EMAIL:
+EMAIL CONTENT:
 ${emailBody}
 
-Extract the following information as JSON (return ONLY valid JSON, no markdown):
-{
-  "budget": "extracted budget range or null",
-  "neighborhoods": ["array of mentioned neighborhoods/areas"],
-  "specific_needs": ["specific requirements like 'fenced yard for dog', 'home office', 'pool', 'school district'"],
-  "facts": ["key facts about the lead: family size, moving timeline, occupation, lifestyle"],
-  "suggested_tips": ["actionable tips for the agent based on extracted needs, e.g., 'Mention nearby dog parks (Sequiota/Galloway)' if they have a dog"]
-}
+Return ONLY a valid JSON object matching this schema (no markdown fences):
+${OUTPUT_SCHEMA}
 
-Rules:
-- suggested_tips should be VERY specific and actionable for a real estate agent
-- If they mention pets, suggest nearby parks/pet-friendly features
-- If they mention schools, note the school district quality
-- If they mention commute, note proximity to transit
-- Return empty arrays if nothing is found, never null for arrays`
+Return empty arrays for fields where nothing is found. Never return null for array fields.`
 
   const result = await model.generateContent(prompt)
-  const text = result.response.text().trim()
-
-  const jsonText = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim()
-  return JSON.parse(jsonText) as ExtractedMemory
+  return parseGeminiJson(result.response.text().trim())
 }
 
 export async function extractMemoryFromTranscript(
   transcript: string,
   leadName: string,
-  existingMemory: ExtractedMemory
+  existingMemory: Partial<ExtractedMemory>
 ): Promise<ExtractedMemory> {
   const client = getClient()
-  const model = client.getGenerativeModel({ model: MODEL })
+  const model = client.getGenerativeModel({
+    model: MODEL,
+    systemInstruction: SYSTEM_PROMPT,
+  })
 
-  const prompt = `You are an AI assistant for a luxury real estate agent. Analyze this call transcript snippet with lead "${leadName}" and extract NEW intelligence not already captured.
+  const prompt = `Analyze this CALL TRANSCRIPT SEGMENT with lead "${leadName}".
 
-EXISTING KNOWN FACTS:
-${JSON.stringify(existingMemory, null, 2)}
+ALREADY KNOWN (do not repeat):
+${JSON.stringify(
+    {
+      budget: existingMemory.budget,
+      neighborhoods: existingMemory.neighborhoods,
+      facts: existingMemory.facts,
+      specific_needs: existingMemory.specific_needs,
+    },
+    null,
+    2
+  )}
 
-NEW TRANSCRIPT SNIPPET:
+NEW TRANSCRIPT SEGMENT:
 ${transcript}
 
-Extract NEW information only. Return as JSON (ONLY valid JSON, no markdown):
-{
-  "budget": "updated budget or null if unchanged",
-  "neighborhoods": ["NEW neighborhoods mentioned"],
-  "specific_needs": ["NEW specific needs or preferences detected"],
-  "facts": ["NEW facts about the lead"],
-  "suggested_tips": ["NEW actionable tips for agent based on what was just said"]
-}
+Extract only NEW information not already captured. If the transcript contains no new intelligence, return empty arrays and null fields.
 
-Examples of good suggested_tips:
-- "They mentioned a dog — highlight fenced yards and nearby Sequiota/Galloway dog parks"
-- "Closing deadline is September 15th — prioritize motivated sellers"
-- "Partner needs natural light — emphasize south-facing windows"
-- "Security is top priority — highlight smart home systems and gated communities"
-
-Return empty arrays for unchanged fields. suggested_tips should always reflect the latest conversation.`
+Return ONLY a valid JSON object matching this schema (no markdown fences):
+${OUTPUT_SCHEMA}`
 
   const result = await model.generateContent(prompt)
-  const text = result.response.text().trim()
-  const jsonText = text.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim()
-  return JSON.parse(jsonText) as ExtractedMemory
-}
-
-export async function generateSuggestedAction(
-  leadName: string,
-  memory: ExtractedMemory
-): Promise<string> {
-  const client = getClient()
-  const model = client.getGenerativeModel({ model: MODEL })
-
-  const prompt = `Based on this lead's profile, generate ONE concise suggested next action (max 15 words) for a luxury real estate agent:
-
-Lead: ${leadName}
-Known facts: ${memory.facts.join('; ')}
-Specific needs: ${memory.specific_needs.join('; ')}
-Budget: ${memory.budget || 'unknown'}
-
-Return ONLY the action text, no quotes, no explanation.`
-
-  const result = await model.generateContent(prompt)
-  return result.response.text().trim()
+  return parseGeminiJson(result.response.text().trim())
 }

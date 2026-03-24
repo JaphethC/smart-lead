@@ -8,6 +8,8 @@ export interface ContextMemory {
   specific_needs: string[]
   suggested_tips: string[]
   transcript_highlights: string[]
+  sentiment_label: 'High Intent' | 'Just Browsing' | 'Frustrated' | null
+  strategy_tip: string | null
 }
 
 const defaultMemory = (): ContextMemory => ({
@@ -17,6 +19,8 @@ const defaultMemory = (): ContextMemory => ({
   specific_needs: [],
   suggested_tips: [],
   transcript_highlights: [],
+  sentiment_label: null,
+  strategy_tip: null,
 })
 
 export function useLeadMemory(leadId: string | null) {
@@ -31,7 +35,6 @@ export function useLeadMemory(leadId: string | null) {
       return
     }
 
-    // Close any existing stream
     if (esRef.current) {
       esRef.current.close()
       esRef.current = null
@@ -40,7 +43,7 @@ export function useLeadMemory(leadId: string | null) {
     setMemory(defaultMemory())
     setIsLive(false)
 
-    // Initial fetch
+    // Initial fetch to populate immediately
     fetch(`/api/leads/${leadId}/memory`)
       .then((r) => r.json())
       .then((data) => {
@@ -51,7 +54,7 @@ export function useLeadMemory(leadId: string | null) {
       })
       .catch(() => {})
 
-    // Open SSE stream
+    // SSE stream for real-time push updates
     const es = new EventSource(`/api/leads/${leadId}/stream`)
     esRef.current = es
 
@@ -60,9 +63,7 @@ export function useLeadMemory(leadId: string | null) {
     es.onmessage = (e) => {
       try {
         const payload = JSON.parse(e.data)
-        if (payload.type === 'connected') {
-          setIsLive(true)
-        }
+        if (payload.type === 'connected') setIsLive(true)
         if (payload.type === 'memory_update' && payload.context_memory) {
           setMemory(payload.context_memory as ContextMemory)
           setUpdatedAt(payload.updated_at)
@@ -70,9 +71,7 @@ export function useLeadMemory(leadId: string | null) {
       } catch {}
     }
 
-    es.onerror = () => {
-      setIsLive(false)
-    }
+    es.onerror = () => setIsLive(false)
 
     return () => {
       es.close()
@@ -81,4 +80,17 @@ export function useLeadMemory(leadId: string | null) {
   }, [leadId])
 
   return { memory, updatedAt, isLive }
+}
+
+export function useAgentPhone() {
+  const [agentPhone, setAgentPhone] = useState('')
+
+  useEffect(() => {
+    fetch('/api/settings')
+      .then((r) => r.json())
+      .then((d) => setAgentPhone(d.agent_phone || ''))
+      .catch(() => {})
+  }, [])
+
+  return agentPhone
 }
