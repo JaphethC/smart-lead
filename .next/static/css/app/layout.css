@@ -558,6 +558,9 @@ body{
 .left-0{
   left: 0px;
 }
+.left-1\/2{
+  left: 50%;
+}
 .left-3{
   left: 0.75rem;
 }
@@ -664,6 +667,9 @@ body{
 .hidden{
   display: none;
 }
+.h-0\.5{
+  height: 0.125rem;
+}
 .h-1{
   height: 0.25rem;
 }
@@ -756,6 +762,10 @@ body{
 }
 .shrink-0{
   flex-shrink: 0;
+}
+.-translate-x-1\/2{
+  --tw-translate-x: -50%;
+  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
 }
 .-translate-y-1\/2{
   --tw-translate-y: -50%;
@@ -876,6 +886,9 @@ body{
 }
 .overflow-y-auto{
   overflow-y: auto;
+}
+.whitespace-nowrap{
+  white-space: nowrap;
 }
 .rounded{
   border-radius: 0.125rem;
@@ -1033,6 +1046,9 @@ body{
   --tw-bg-opacity: 1;
   background-color: rgb(22 27 42 / var(--tw-bg-opacity, 1));
 }
+.bg-surface-container-low\/20{
+  background-color: rgb(22 27 42 / 0.2);
+}
 .bg-surface-container-low\/30{
   background-color: rgb(22 27 42 / 0.3);
 }
@@ -1073,6 +1089,10 @@ body{
   padding-left: 1rem;
   padding-right: 1rem;
 }
+.px-5{
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
 .px-6{
   padding-left: 1.5rem;
   padding-right: 1.5rem;
@@ -1109,6 +1129,9 @@ body{
   padding-top: 2rem;
   padding-bottom: 2rem;
 }
+.pb-2{
+  padding-bottom: 0.5rem;
+}
 .pb-24{
   padding-bottom: 6rem;
 }
@@ -1132,6 +1155,9 @@ body{
 }
 .pr-4{
   padding-right: 1rem;
+}
+.pt-1{
+  padding-top: 0.25rem;
 }
 .pt-16{
   padding-top: 4rem;
@@ -1227,6 +1253,9 @@ body{
 }
 .leading-tight{
   line-height: 1.25;
+}
+.tracking-\[0\.18em\]{
+  letter-spacing: 0.18em;
 }
 .tracking-\[0\.2em\]{
   letter-spacing: 0.2em;
@@ -1360,6 +1389,11 @@ body{
 .shadow-\[0_0_25px_rgba\(16\2c 185\2c 129\2c 0\.4\)\]{
   --tw-shadow: 0 0 25px rgba(16,185,129,0.4);
   --tw-shadow-colored: 0 0 25px var(--tw-shadow-color);
+  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
+}
+.shadow-\[0_0_8px_rgba\(78\2c 222\2c 163\2c 0\.6\)\]{
+  --tw-shadow: 0 0 8px rgba(78,222,163,0.6);
+  --tw-shadow-colored: 0 0 8px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 .shadow-\[0_10px_20px_rgba\(16\2c 185\2c 129\2c 0\.2\)\]{
@@ -1555,6 +1589,11 @@ body{
   color: rgb(78 222 163 / var(--tw-text-opacity, 1));
 }
 
+.hover\:text-slate-300:hover{
+  --tw-text-opacity: 1;
+  color: rgb(203 213 225 / var(--tw-text-opacity, 1));
+}
+
 .hover\:text-white:hover{
   --tw-text-opacity: 1;
   color: rgb(255 255 255 / var(--tw-text-opacity, 1));
@@ -1638,10 +1677,6 @@ body{
 
   .lg\:ml-72{
     margin-left: 18rem;
-  }
-
-  .lg\:mr-96{
-    margin-right: 24rem;
   }
 
   .lg\:block{

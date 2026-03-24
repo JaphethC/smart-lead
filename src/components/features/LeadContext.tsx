@@ -7,15 +7,18 @@ interface LeadContextProps {
   lead: Lead
 }
 
+type Tab = 'overview' | 'actions'
+
 export default function LeadContext({ lead }: LeadContextProps) {
   const { memory, isLive } = useLeadMemory(lead.id)
+  const [activeTab, setActiveTab] = useState<Tab>('overview')
   const [callLoading, setCallLoading] = useState(false)
   const [emailLoading, setEmailLoading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
   const showToast = (msg: string) => {
     setToast(msg)
-    setTimeout(() => setToast(null), 3000)
+    setTimeout(() => setToast(null), 3500)
   }
 
   const handleCall = async () => {
@@ -27,7 +30,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
         body: JSON.stringify({ to: lead.phone, name: lead.name, leadId: lead.id }),
       })
       const data = await res.json()
-      if (res.ok) showToast(data.message || `Call initiated to ${lead.name}`)
+      if (res.ok) showToast(data.message || `Call bridge established with ${lead.name}`)
       else showToast(data.error || 'Call failed')
     } catch {
       showToast('Call failed — check Twilio credentials')
@@ -62,6 +65,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const hasNeeds = memory.specific_needs && memory.specific_needs.length > 0
   const hasTips = memory.suggested_tips && memory.suggested_tips.length > 0
   const hasHighlights = memory.transcript_highlights && memory.transcript_highlights.length > 0
+  const hasNeighborhoods = memory.neighborhoods && memory.neighborhoods.length > 0
 
   const nextMove = hasTips
     ? memory.suggested_tips[0]
@@ -72,12 +76,12 @@ export default function LeadContext({ lead }: LeadContextProps) {
   return (
     <section className="hidden md:flex flex-1 bg-background flex-col overflow-hidden relative">
       {toast && (
-        <div className="absolute top-4 left-4 right-4 z-50 bg-surface-container-highest border border-primary/30 text-primary font-label text-sm px-4 py-3 rounded-xl shadow-xl">
+        <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 bg-surface-container-highest border border-primary/30 text-primary font-label text-sm px-5 py-3 rounded-xl shadow-xl whitespace-nowrap">
           {toast}
         </div>
       )}
 
-      {/* Header */}
+      {/* Lead Header */}
       <header className="p-6 lg:p-8 flex justify-between items-center bg-surface-container-low/30 backdrop-blur-md border-b border-outline-variant/10 shrink-0">
         <div className="flex items-center gap-5">
           <div className="relative">
@@ -85,7 +89,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
               <span className="material-symbols-outlined text-3xl text-primary">person</span>
             </div>
             <div className="absolute -bottom-2 -right-2 bg-primary w-6 h-6 rounded-lg flex items-center justify-center border-2 border-background">
-              <span className="material-symbols-outlined text-[14px] text-on-primary material-symbols-filled">verified</span>
+              <span className="material-symbols-outlined text-[14px] text-on-primary" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
             </div>
           </div>
           <div>
@@ -103,9 +107,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
                   BUDGET: {memory.budget || lead.budget}
                 </span>
               )}
-              <span
-                className={`flex items-center gap-1 text-[10px] font-label ${isLive ? 'text-primary' : 'text-slate-500'}`}
-              >
+              <span className={`flex items-center gap-1 text-[10px] font-label ${isLive ? 'text-primary' : 'text-slate-500'}`}>
                 <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-primary animate-pulse' : 'bg-slate-600'}`} />
                 {isLive ? 'LIVE' : 'SYNCING'}
               </span>
@@ -134,154 +136,339 @@ export default function LeadContext({ lead }: LeadContextProps) {
         )}
       </header>
 
-      <div className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-8 lg:space-y-10">
+      {/* Tab Bar */}
+      <div className="flex border-b border-outline-variant/10 bg-surface-container-low/20 shrink-0">
+        {(['overview', 'actions'] as Tab[]).map((tab) => {
+          const active = activeTab === tab
+          return (
+            <button
+              key={tab}
+              onClick={() => setActiveTab(tab)}
+              className={`relative flex-1 py-4 font-label text-xs uppercase tracking-[0.18em] transition-colors ${
+                active ? 'text-primary' : 'text-slate-500 hover:text-slate-300'
+              }`}
+            >
+              {tab === 'overview' ? 'Overview' : 'Actions'}
+              {active && (
+                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-primary shadow-[0_0_8px_rgba(78,222,163,0.6)]" />
+              )}
+            </button>
+          )
+        })}
+      </div>
 
-        {/* Memory Timeline — powered by context_memory */}
-        <section>
-          <h3 className="font-label text-xs text-slate-500 uppercase tracking-[0.2em] mb-6">Memory Timeline</h3>
-          <div className="space-y-6 relative border-l border-outline-variant/10 ml-4 pl-8">
+      {/* ── OVERVIEW TAB ── */}
+      {activeTab === 'overview' && (
+        <div className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-8 lg:space-y-10">
 
-            {/* Transcript highlights from Gemini */}
-            {hasHighlights && memory.transcript_highlights.slice(-2).map((highlight, i) => (
-              <div key={`hl-${i}`} className="relative group">
-                <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
-                <div className="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
-                  <div className="flex justify-between items-start mb-4">
-                    <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">LIVE TRANSCRIPT • CALL</span>
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
-                  </div>
-                  <div className="bg-surface-container-lowest p-4 rounded-lg">
-                    <p className="font-label text-sm text-on-surface-variant leading-relaxed italic">
-                      &ldquo;{highlight}&rdquo;
-                    </p>
-                  </div>
-                </div>
-              </div>
-            ))}
+          {/* Memory Timeline */}
+          <section>
+            <h3 className="font-label text-xs text-slate-500 uppercase tracking-[0.2em] mb-6">Memory Timeline</h3>
+            <div className="space-y-6 relative border-l border-outline-variant/10 ml-4 pl-8">
 
-            {/* AI-extracted facts */}
-            {hasFacts && (
-              <div className="relative group">
-                <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
-                <div className="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
-                  <div className="flex justify-between items-start mb-4">
-                    <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">AI EXTRACTION • GEMINI</span>
-                    <span className="material-symbols-outlined text-slate-500 text-sm">more_horiz</span>
+              {/* Live transcript highlights */}
+              {hasHighlights && memory.transcript_highlights.slice(-2).map((highlight, i) => (
+                <div key={`hl-${i}`} className="relative group">
+                  <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
+                  <div className="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
+                    <div className="flex justify-between items-start mb-4">
+                      <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">LIVE TRANSCRIPT • CALL</span>
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                    </div>
+                    <div className="bg-surface-container-lowest p-4 rounded-lg">
+                      <p className="font-label text-sm text-on-surface-variant leading-relaxed italic">&ldquo;{highlight}&rdquo;</p>
+                    </div>
                   </div>
-                  <h4 className="font-headline font-bold text-lg mb-3">Lead Intelligence Update</h4>
-                  <ul className="space-y-2">
-                    {memory.facts.slice(0, 4).map((fact, i) => (
-                      <li key={i} className="text-sm text-slate-300 flex gap-2">
-                        <span className="text-primary shrink-0">•</span> {fact}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            {/* Specific needs from AI */}
-            {hasNeeds && (
-              <div className="relative group">
-                <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-surface-container-highest border-4 border-background" />
-                <div className="glass-card p-6 rounded-xl border border-white/5 opacity-80 group-hover:opacity-100 group-hover:border-primary/10 transition-all">
-                  <div className="mb-4">
-                    <span className="font-label text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded">REQUIREMENTS DETECTED</span>
-                  </div>
-                  <h4 className="font-headline font-bold text-lg mb-3">Specific Needs</h4>
-                  <ul className="space-y-2">
-                    {memory.specific_needs.map((need, i) => (
-                      <li key={i} className="text-sm text-slate-300 flex gap-2">
-                        <span className="text-primary shrink-0">→</span> {need}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            )}
-
-            {/* Static fallback entry */}
-            {!hasHighlights && !hasFacts && (
-              <div className="relative group">
-                <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
-                <div className="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
-                  <div className="flex justify-between items-start mb-4">
-                    <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">CONFERENCE CALL • 10:42 AM</span>
-                    <span className="material-symbols-outlined text-slate-500 text-sm">more_horiz</span>
-                  </div>
-                  <h4 className="font-headline font-bold text-lg mb-2">
-                    Final walk-through scheduled for {lead.viewingProperty || '124 Perry St'}.
-                  </h4>
-                  <div className="bg-surface-container-lowest p-4 rounded-lg">
-                    <p className="font-label text-sm text-on-surface-variant leading-relaxed italic">
-                      &ldquo;The natural light in the morning is a non-negotiable for my partner. Let&rsquo;s make sure the{' '}
-                      <span className="terminal-glow">penthouse</span> access is cleared by Thursday.&rdquo;
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {lead.note && !hasFacts && (
-              <div className="relative group">
-                <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-surface-container-highest border-4 border-background" />
-                <div className="glass-card p-6 rounded-xl border border-white/5 opacity-80 group-hover:opacity-100 transition-all">
-                  <div className="mb-4">
-                    <span className="font-label text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded">AI ANALYSIS • YESTERDAY</span>
-                  </div>
-                  <h4 className="font-headline font-bold text-lg mb-2">Portfolio Alignment Detected</h4>
-                  <p className="text-sm text-slate-400">{lead.note}</p>
-                </div>
-              </div>
-            )}
-          </div>
-        </section>
-
-        {/* Bottom grid */}
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant/5">
-            <h5 className="font-label text-[10px] text-slate-500 uppercase tracking-widest mb-4">Transaction History</h5>
-            <div className="space-y-3">
-              {[
-                { name: 'Tribeca Loft A', amount: '$3.2M' },
-                { name: 'Gramercy Suite', amount: '$1.8M' },
-                { name: 'Chelsea Garden', amount: 'PENDING' },
-              ].map((tx) => (
-                <div key={tx.name} className="flex justify-between items-center py-2 border-b border-outline-variant/5 last:border-0">
-                  <span className="text-sm font-medium">{tx.name}</span>
-                  <span className={`text-sm font-label ${tx.amount === 'PENDING' ? 'text-slate-500' : 'text-primary'}`}>{tx.amount}</span>
                 </div>
               ))}
+
+              {/* AI-extracted facts */}
+              {hasFacts && (
+                <div className="relative group">
+                  <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
+                  <div className="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
+                    <div className="flex justify-between items-start mb-4">
+                      <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">AI EXTRACTION • GEMINI</span>
+                      <span className="material-symbols-outlined text-slate-500 text-sm">more_horiz</span>
+                    </div>
+                    <h4 className="font-headline font-bold text-lg mb-3">Lead Intelligence Update</h4>
+                    <ul className="space-y-2">
+                      {memory.facts.slice(0, 4).map((fact, i) => (
+                        <li key={i} className="text-sm text-slate-300 flex gap-2">
+                          <span className="text-primary shrink-0">•</span> {fact}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+
+              {/* Specific needs */}
+              {hasNeeds && (
+                <div className="relative group">
+                  <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-surface-container-highest border-4 border-background" />
+                  <div className="glass-card p-6 rounded-xl border border-white/5 opacity-80 group-hover:opacity-100 group-hover:border-primary/10 transition-all">
+                    <div className="mb-4">
+                      <span className="font-label text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded">REQUIREMENTS DETECTED</span>
+                    </div>
+                    <h4 className="font-headline font-bold text-lg mb-3">Specific Needs</h4>
+                    <ul className="space-y-2">
+                      {memory.specific_needs.map((need, i) => (
+                        <li key={i} className="text-sm text-slate-300 flex gap-2">
+                          <span className="text-primary shrink-0">→</span> {need}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+
+              {/* Static fallback */}
+              {!hasHighlights && !hasFacts && (
+                <div className="relative group">
+                  <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
+                  <div className="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
+                    <div className="flex justify-between items-start mb-4">
+                      <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">CONFERENCE CALL • 10:42 AM</span>
+                      <span className="material-symbols-outlined text-slate-500 text-sm">more_horiz</span>
+                    </div>
+                    <h4 className="font-headline font-bold text-lg mb-2">
+                      Final walk-through scheduled for {lead.viewingProperty || '124 Perry St'}.
+                    </h4>
+                    <div className="bg-surface-container-lowest p-4 rounded-lg">
+                      <p className="font-label text-sm text-on-surface-variant leading-relaxed italic">
+                        &ldquo;The natural light in the morning is a non-negotiable for my partner. Let&rsquo;s make sure the{' '}
+                        <span className="terminal-glow">penthouse</span> access is cleared by Thursday.&rdquo;
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {lead.note && !hasFacts && (
+                <div className="relative group">
+                  <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-surface-container-highest border-4 border-background" />
+                  <div className="glass-card p-6 rounded-xl border border-white/5 opacity-80 group-hover:opacity-100 transition-all">
+                    <div className="mb-4">
+                      <span className="font-label text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded">AI ANALYSIS • YESTERDAY</span>
+                    </div>
+                    <h4 className="font-headline font-bold text-lg mb-2">Portfolio Alignment Detected</h4>
+                    <p className="text-sm text-slate-400">{lead.note}</p>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Bottom grid */}
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant/5">
+              <h5 className="font-label text-[10px] text-slate-500 uppercase tracking-widest mb-4">Transaction History</h5>
+              <div className="space-y-3">
+                {[
+                  { name: 'Tribeca Loft A', amount: '$3.2M' },
+                  { name: 'Gramercy Suite', amount: '$1.8M' },
+                  { name: 'Chelsea Garden', amount: 'PENDING' },
+                ].map((tx) => (
+                  <div key={tx.name} className="flex justify-between items-center py-2 border-b border-outline-variant/5 last:border-0">
+                    <span className="text-sm font-medium">{tx.name}</span>
+                    <span className={`text-sm font-label ${tx.amount === 'PENDING' ? 'text-slate-500' : 'text-primary'}`}>{tx.amount}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="bg-primary/5 p-6 rounded-xl border border-primary/10 flex flex-col justify-between">
+              <div>
+                <h5 className="font-label text-[10px] text-primary uppercase tracking-widest mb-2">Next Suggested Move</h5>
+                <p className="font-headline font-bold text-lg leading-tight">{nextMove}</p>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <button
+                  onClick={handleCall}
+                  disabled={callLoading}
+                  className="py-3 rounded-lg font-headline font-bold text-sm active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60 bg-surface-container-highest text-primary"
+                >
+                  <span className="material-symbols-outlined text-sm">add_call</span>
+                  {callLoading ? 'Calling…' : 'Call'}
+                </button>
+                <button
+                  onClick={handleEmail}
+                  disabled={emailLoading}
+                  className="py-3 rounded-lg font-headline font-bold text-on-primary text-sm shadow-[0_10px_20px_rgba(16,185,129,0.2)] active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
+                  style={{ background: 'linear-gradient(135deg, #10b981, #4edea3)' }}
+                >
+                  <span className="material-symbols-outlined text-sm">mail</span>
+                  {emailLoading ? 'Sending…' : 'Email'}
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* ── ACTIONS TAB ── */}
+      {activeTab === 'actions' && (
+        <div className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-5">
+
+          {/* Sentiment bar */}
+          <div className="space-y-2 pb-2">
+            <div className="flex justify-between text-[10px] font-label uppercase tracking-widest">
+              <span className="text-slate-500">Sentiment: {lead.sentiment || 'Enthusiastic'}</span>
+              <span className="text-primary">{lead.sentimentPct || 88}% Match</span>
+            </div>
+            <div className="h-1.5 w-full bg-surface-container-highest rounded-full overflow-hidden">
+              <div
+                className="h-full rounded-full shadow-[0_0_10px_rgba(16,185,129,0.3)] transition-all duration-700"
+                style={{
+                  width: `${lead.sentimentPct || 88}%`,
+                  background: 'linear-gradient(90deg, #10b981, #4edea3)',
+                }}
+              />
             </div>
           </div>
 
-          <div className="bg-primary/5 p-6 rounded-xl border border-primary/10 flex flex-col justify-between">
-            <div>
-              <h5 className="font-label text-[10px] text-primary uppercase tracking-widest mb-2">Next Suggested Move</h5>
-              <p className="font-headline font-bold text-lg leading-tight">{nextMove}</p>
+          {/* Primary CTAs */}
+          <button
+            onClick={handleCall}
+            disabled={callLoading}
+            className="w-full py-4 rounded-xl font-headline font-bold flex items-center justify-center gap-3 shadow-[0_10px_30px_rgba(16,185,129,0.2)] active:scale-95 transition-transform disabled:opacity-60"
+            style={{ background: 'linear-gradient(135deg, #10b981, #4edea3)', color: '#003824' }}
+          >
+            <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>add_call</span>
+            {callLoading ? 'CONNECTING…' : 'ESTABLISH CALL BRIDGE'}
+          </button>
+
+          <button
+            onClick={handleEmail}
+            disabled={emailLoading}
+            className="w-full py-3 rounded-xl font-headline font-bold flex items-center justify-center gap-3 bg-surface-container-highest text-primary hover:bg-surface-container-high transition-colors active:scale-95 disabled:opacity-60"
+          >
+            <span className="material-symbols-outlined">mail</span>
+            {emailLoading ? 'SENDING…' : 'SEND INTELLIGENCE BRIEF'}
+          </button>
+
+          {/* AI Tips */}
+          {hasTips && (
+            <div className="glass-card p-5 rounded-xl border border-primary/20 space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>lightbulb</span>
+                <h3 className="font-label text-xs uppercase tracking-[0.2em] text-primary">AI Agent Tips</h3>
+                <span className="ml-auto w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+              </div>
+              <ul className="space-y-2">
+                {memory.suggested_tips.map((tip, i) => (
+                  <li key={i} className="text-xs text-on-surface leading-relaxed flex gap-2">
+                    <span className="text-primary shrink-0">→</span>
+                    <span>{tip}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              <button
-                onClick={handleCall}
-                disabled={callLoading}
-                className="py-3 rounded-lg font-headline font-bold text-sm active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60 bg-surface-container-highest text-primary"
-              >
-                <span className="material-symbols-outlined text-sm">add_call</span>
-                {callLoading ? 'Calling…' : 'Call'}
-              </button>
-              <button
-                onClick={handleEmail}
-                disabled={emailLoading}
-                className="py-3 rounded-lg font-headline font-bold text-on-primary text-sm shadow-[0_10px_20px_rgba(16,185,129,0.2)] active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
-                style={{ background: 'linear-gradient(135deg, #10b981, #4edea3)' }}
-              >
-                <span className="material-symbols-outlined text-sm">mail</span>
-                {emailLoading ? 'Sending…' : 'Email'}
-              </button>
+          )}
+
+          {/* Contextual Memory */}
+          <div className="glass-card p-5 rounded-xl border border-white/5 space-y-4">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-primary text-sm">memory</span>
+              <h3 className="font-label text-xs uppercase tracking-[0.2em] text-white">Contextual Memory</h3>
             </div>
+
+            {memory.budget && (
+              <div>
+                <p className="text-[10px] font-label text-slate-500 uppercase tracking-widest mb-1">Budget</p>
+                <p className="text-sm text-primary font-bold">{memory.budget}</p>
+              </div>
+            )}
+
+            {hasNeighborhoods && (
+              <div>
+                <p className="text-[10px] font-label text-slate-500 uppercase tracking-widest mb-1">Neighborhoods</p>
+                <div className="flex flex-wrap gap-1">
+                  {memory.neighborhoods.map((n, i) => (
+                    <span key={i} className="px-2 py-0.5 rounded-full bg-primary/10 text-primary text-[10px] font-label">{n}</span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {hasNeeds && (
+              <div>
+                <p className="text-[10px] font-label text-slate-500 uppercase tracking-widest mb-1">Specific Needs</p>
+                <ul className="space-y-1">
+                  {memory.specific_needs.map((need, i) => (
+                    <li key={i} className="text-xs text-slate-300 flex gap-2">
+                      <span className="text-primary">•</span> {need}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {hasFacts && (
+              <div>
+                <p className="text-[10px] font-label text-slate-500 uppercase tracking-widest mb-2">Key Facts</p>
+                <p className="text-sm text-slate-300 leading-relaxed italic">
+                  &ldquo;{memory.facts.slice(0, 2).join(' ')}&rdquo;
+                </p>
+              </div>
+            )}
+
+            {!hasFacts && !hasNeeds && !memory.budget && (
+              <p className="text-sm text-slate-500 italic">
+                Memory will populate as emails arrive and calls are transcribed.
+              </p>
+            )}
           </div>
-        </section>
-      </div>
+
+          {/* Live Transcript */}
+          <div className="bg-surface-container-lowest rounded-xl p-5 border border-outline-variant/5">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="font-label text-xs uppercase tracking-widest text-slate-500">Live Transcript</h3>
+              <span className="flex h-2 w-2 rounded-full bg-red-500 animate-pulse" />
+            </div>
+
+            {hasHighlights ? (
+              <div className="space-y-3 font-label text-xs leading-relaxed">
+                {memory.transcript_highlights.slice(-3).map((line, i) => (
+                  <div key={i} className="flex gap-3">
+                    <span className="text-primary/50 shrink-0">↳</span>
+                    <p className="text-on-surface-variant">{line}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-4 font-label text-xs leading-relaxed">
+                <div className="flex gap-3">
+                  <span className="text-primary/50 shrink-0">14:22</span>
+                  <p>
+                    <span className="text-primary font-bold">AGENT:</span> I understand the square footage is a priority for your collection.
+                  </p>
+                </div>
+                <div className="flex gap-3">
+                  <span className="text-slate-500 shrink-0">14:23</span>
+                  <p>
+                    <span className="text-secondary font-bold">CLIENT:</span> The{' '}
+                    <span className="terminal-glow">security system</span> needs to be grade-A. My{' '}
+                    <span className="terminal-glow">budget</span> is flexible.
+                  </p>
+                </div>
+                <div className="flex gap-3 opacity-60">
+                  <span className="text-slate-500 italic">AI: Detected interest in Security Features</span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Footer status */}
+          <div className="flex items-center gap-2 pt-1">
+            <span className="material-symbols-outlined text-slate-500 text-sm">hub</span>
+            <span className="font-label text-[10px] text-slate-500 uppercase tracking-widest">
+              {isLive ? 'Live Intelligence Active' : 'Connecting...'}
+            </span>
+          </div>
+        </div>
+      )}
     </section>
   )
 }
