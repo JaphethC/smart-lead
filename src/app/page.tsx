@@ -41,6 +41,7 @@ export default function WarRoom() {
 
         {/* Intelligence Panel — desktop only */}
         <IntelligencePanel
+          leadId={selectedLead.id}
           leadName={selectedLead.name}
           leadStatus={selectedLead.type}
           sentimentPct={selectedLead.sentimentPct || 88}

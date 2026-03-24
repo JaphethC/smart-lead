@@ -709,6 +709,9 @@ body{
 .min-h-screen{
   min-height: 100vh;
 }
+.w-1\.5{
+  width: 0.375rem;
+}
 .w-10{
   width: 2.5rem;
 }
@@ -833,6 +836,11 @@ body{
 .gap-6{
   gap: 1.5rem;
 }
+.space-y-1 > :not([hidden]) ~ :not([hidden]){
+  --tw-space-y-reverse: 0;
+  margin-top: calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-bottom: calc(0.25rem * var(--tw-space-y-reverse));
+}
 .space-y-2 > :not([hidden]) ~ :not([hidden]){
   --tw-space-y-reverse: 0;
   margin-top: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));
@@ -847,6 +855,11 @@ body{
   --tw-space-y-reverse: 0;
   margin-top: calc(1rem * calc(1 - var(--tw-space-y-reverse)));
   margin-bottom: calc(1rem * var(--tw-space-y-reverse));
+}
+.space-y-5 > :not([hidden]) ~ :not([hidden]){
+  --tw-space-y-reverse: 0;
+  margin-top: calc(1.25rem * calc(1 - var(--tw-space-y-reverse)));
+  margin-bottom: calc(1.25rem * var(--tw-space-y-reverse));
 }
 .space-y-6 > :not([hidden]) ~ :not([hidden]){
   --tw-space-y-reverse: 0;
@@ -995,6 +1008,10 @@ body{
 .bg-red-500{
   --tw-bg-opacity: 1;
   background-color: rgb(239 68 68 / var(--tw-bg-opacity, 1));
+}
+.bg-slate-600{
+  --tw-bg-opacity: 1;
+  background-color: rgb(71 85 105 / var(--tw-bg-opacity, 1));
 }
 .bg-slate-800{
   --tw-bg-opacity: 1;
@@ -1411,6 +1428,9 @@ body{
 .duration-300{
   transition-duration: 300ms;
 }
+.duration-700{
+  transition-duration: 700ms;
+}
 .ease-in-out{
   transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -1574,6 +1594,10 @@ body{
   opacity: 0.6;
 }
 
+.group:hover .group-hover\:border-primary\/10{
+  border-color: rgb(78 222 163 / 0.1);
+}
+
 .group:hover .group-hover\:border-primary\/20{
   border-color: rgb(78 222 163 / 0.2);
 }
@@ -1668,10 +1692,10 @@ body{
     gap: 2rem;
   }
 
-  .lg\:space-y-12 > :not([hidden]) ~ :not([hidden]){
+  .lg\:space-y-10 > :not([hidden]) ~ :not([hidden]){
     --tw-space-y-reverse: 0;
-    margin-top: calc(3rem * calc(1 - var(--tw-space-y-reverse)));
-    margin-bottom: calc(3rem * var(--tw-space-y-reverse));
+    margin-top: calc(2.5rem * calc(1 - var(--tw-space-y-reverse)));
+    margin-bottom: calc(2.5rem * var(--tw-space-y-reverse));
   }
 
   .lg\:p-6{

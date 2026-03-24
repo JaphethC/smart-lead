@@ -1,12 +1,14 @@
 'use client'
 import { useState } from 'react'
 import { Lead } from '@/lib/leads'
+import { useLeadMemory } from '@/lib/useLeadMemory'
 
 interface LeadContextProps {
   lead: Lead
 }
 
 export default function LeadContext({ lead }: LeadContextProps) {
+  const { memory, isLive } = useLeadMemory(lead.id)
   const [callLoading, setCallLoading] = useState(false)
   const [emailLoading, setEmailLoading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -22,10 +24,10 @@ export default function LeadContext({ lead }: LeadContextProps) {
       const res = await fetch('/api/call', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: lead.phone, name: lead.name }),
+        body: JSON.stringify({ to: lead.phone, name: lead.name, leadId: lead.id }),
       })
       const data = await res.json()
-      if (res.ok) showToast(`Call initiated to ${lead.name}`)
+      if (res.ok) showToast(data.message || `Call initiated to ${lead.name}`)
       else showToast(data.error || 'Call failed')
     } catch {
       showToast('Call failed — check Twilio credentials')
@@ -56,6 +58,16 @@ export default function LeadContext({ lead }: LeadContextProps) {
   }
 
   const bars = [20, 40, 60, 80, 100]
+  const hasFacts = memory.facts && memory.facts.length > 0
+  const hasNeeds = memory.specific_needs && memory.specific_needs.length > 0
+  const hasTips = memory.suggested_tips && memory.suggested_tips.length > 0
+  const hasHighlights = memory.transcript_highlights && memory.transcript_highlights.length > 0
+
+  const nextMove = hasTips
+    ? memory.suggested_tips[0]
+    : lead.note
+      ? `Follow up on: ${lead.note.slice(0, 60)}…`
+      : `Send Off-Market dossier for ${lead.viewingProperty || 'new listing'}.`
 
   return (
     <section className="hidden md:flex flex-1 bg-background flex-col overflow-hidden relative">
@@ -65,6 +77,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
         </div>
       )}
 
+      {/* Header */}
       <header className="p-6 lg:p-8 flex justify-between items-center bg-surface-container-low/30 backdrop-blur-md border-b border-outline-variant/10 shrink-0">
         <div className="flex items-center gap-5">
           <div className="relative">
@@ -84,12 +97,18 @@ export default function LeadContext({ lead }: LeadContextProps) {
                   {lead.location.toUpperCase()}
                 </span>
               )}
-              {lead.budget && (
+              {(memory.budget || lead.budget) && (
                 <span className="font-label text-xs text-slate-500 flex items-center gap-1">
                   <span className="material-symbols-outlined text-sm">payments</span>
-                  BUDGET: {lead.budget}
+                  BUDGET: {memory.budget || lead.budget}
                 </span>
               )}
+              <span
+                className={`flex items-center gap-1 text-[10px] font-label ${isLive ? 'text-primary' : 'text-slate-500'}`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${isLive ? 'bg-primary animate-pulse' : 'bg-slate-600'}`} />
+                {isLive ? 'LIVE' : 'SYNCING'}
+              </span>
             </div>
           </div>
         </div>
@@ -115,30 +134,95 @@ export default function LeadContext({ lead }: LeadContextProps) {
         )}
       </header>
 
-      <div className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-8 lg:space-y-12">
+      <div className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-8 lg:space-y-10">
+
+        {/* Memory Timeline — powered by context_memory */}
         <section>
           <h3 className="font-label text-xs text-slate-500 uppercase tracking-[0.2em] mb-6">Memory Timeline</h3>
           <div className="space-y-6 relative border-l border-outline-variant/10 ml-4 pl-8">
-            <div className="relative group">
-              <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
-              <div className="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
-                <div className="flex justify-between items-start mb-4">
-                  <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">CONFERENCE CALL • 10:42 AM</span>
-                  <span className="material-symbols-outlined text-slate-500 text-sm">more_horiz</span>
-                </div>
-                <h4 className="font-headline font-bold text-lg mb-2">
-                  Final walk-through scheduled for {lead.viewingProperty || '124 Perry St'}.
-                </h4>
-                <div className="bg-surface-container-lowest p-4 rounded-lg">
-                  <p className="font-label text-sm text-on-surface-variant leading-relaxed italic">
-                    &ldquo;The natural light in the morning is a non-negotiable for my partner. Let&rsquo;s make sure the{' '}
-                    <span className="terminal-glow">penthouse</span> access is cleared by Thursday.&rdquo;
-                  </p>
+
+            {/* Transcript highlights from Gemini */}
+            {hasHighlights && memory.transcript_highlights.slice(-2).map((highlight, i) => (
+              <div key={`hl-${i}`} className="relative group">
+                <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
+                <div className="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
+                  <div className="flex justify-between items-start mb-4">
+                    <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">LIVE TRANSCRIPT • CALL</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                  </div>
+                  <div className="bg-surface-container-lowest p-4 rounded-lg">
+                    <p className="font-label text-sm text-on-surface-variant leading-relaxed italic">
+                      &ldquo;{highlight}&rdquo;
+                    </p>
+                  </div>
                 </div>
               </div>
-            </div>
+            ))}
 
-            {lead.note && (
+            {/* AI-extracted facts */}
+            {hasFacts && (
+              <div className="relative group">
+                <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
+                <div className="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
+                  <div className="flex justify-between items-start mb-4">
+                    <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">AI EXTRACTION • GEMINI</span>
+                    <span className="material-symbols-outlined text-slate-500 text-sm">more_horiz</span>
+                  </div>
+                  <h4 className="font-headline font-bold text-lg mb-3">Lead Intelligence Update</h4>
+                  <ul className="space-y-2">
+                    {memory.facts.slice(0, 4).map((fact, i) => (
+                      <li key={i} className="text-sm text-slate-300 flex gap-2">
+                        <span className="text-primary shrink-0">•</span> {fact}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {/* Specific needs from AI */}
+            {hasNeeds && (
+              <div className="relative group">
+                <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-surface-container-highest border-4 border-background" />
+                <div className="glass-card p-6 rounded-xl border border-white/5 opacity-80 group-hover:opacity-100 group-hover:border-primary/10 transition-all">
+                  <div className="mb-4">
+                    <span className="font-label text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded">REQUIREMENTS DETECTED</span>
+                  </div>
+                  <h4 className="font-headline font-bold text-lg mb-3">Specific Needs</h4>
+                  <ul className="space-y-2">
+                    {memory.specific_needs.map((need, i) => (
+                      <li key={i} className="text-sm text-slate-300 flex gap-2">
+                        <span className="text-primary shrink-0">→</span> {need}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+            )}
+
+            {/* Static fallback entry */}
+            {!hasHighlights && !hasFacts && (
+              <div className="relative group">
+                <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
+                <div className="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
+                  <div className="flex justify-between items-start mb-4">
+                    <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">CONFERENCE CALL • 10:42 AM</span>
+                    <span className="material-symbols-outlined text-slate-500 text-sm">more_horiz</span>
+                  </div>
+                  <h4 className="font-headline font-bold text-lg mb-2">
+                    Final walk-through scheduled for {lead.viewingProperty || '124 Perry St'}.
+                  </h4>
+                  <div className="bg-surface-container-lowest p-4 rounded-lg">
+                    <p className="font-label text-sm text-on-surface-variant leading-relaxed italic">
+                      &ldquo;The natural light in the morning is a non-negotiable for my partner. Let&rsquo;s make sure the{' '}
+                      <span className="terminal-glow">penthouse</span> access is cleared by Thursday.&rdquo;
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {lead.note && !hasFacts && (
               <div className="relative group">
                 <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-surface-container-highest border-4 border-background" />
                 <div className="glass-card p-6 rounded-xl border border-white/5 opacity-80 group-hover:opacity-100 transition-all">
@@ -153,6 +237,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
           </div>
         </section>
 
+        {/* Bottom grid */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant/5">
             <h5 className="font-label text-[10px] text-slate-500 uppercase tracking-widest mb-4">Transaction History</h5>
@@ -173,9 +258,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
           <div className="bg-primary/5 p-6 rounded-xl border border-primary/10 flex flex-col justify-between">
             <div>
               <h5 className="font-label text-[10px] text-primary uppercase tracking-widest mb-2">Next Suggested Move</h5>
-              <p className="font-headline font-bold text-lg leading-tight">
-                Send &lsquo;Off-Market&rsquo; dossier for 45 Greene St.
-              </p>
+              <p className="font-headline font-bold text-lg leading-tight">{nextMove}</p>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-3">
               <button
