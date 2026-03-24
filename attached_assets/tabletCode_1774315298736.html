@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Realtor Co-Pilot | War Room</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;700;800&amp;family=Inter:wght@400;500;600&amp;family=Space_Grotesk:wght@300;400;700&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        "on-secondary-fixed": "#0d1c2f",
+                        "surface-container-low": "#161b2a",
+                        "surface-container-high": "#252a39",
+                        "error": "#ffb4ab",
+                        "on-secondary-container": "#abb9d2",
+                        "inverse-surface": "#dee2f7",
+                        "on-secondary-fixed-variant": "#3a485c",
+                        "secondary-fixed-dim": "#b9c7e0",
+                        "surface-container": "#1a1f2e",
+                        "on-tertiary-container": "#711419",
+                        "on-tertiary-fixed-variant": "#842225",
+                        "background": "#0e1321",
+                        "on-primary-fixed": "#002113",
+                        "error-container": "#93000a",
+                        "primary-container": "#10b981",
+                        "on-tertiary": "#650911",
+                        "surface-bright": "#343949",
+                        "on-error-container": "#ffdad6",
+                        "secondary": "#b9c7e0",
+                        "on-primary": "#003824",
+                        "on-primary-fixed-variant": "#005236",
+                        "on-primary-container": "#00422b",
+                        "on-secondary": "#233144",
+                        "tertiary-container": "#fc7c78",
+                        "secondary-container": "#3c4a5e",
+                        "surface-container-lowest": "#090e1c",
+                        "primary-fixed": "#6ffbbe",
+                        "inverse-on-surface": "#2b3040",
+                        "tertiary-fixed": "#ffdad7",
+                        "surface-container-highest": "#2f3444",
+                        "on-background": "#dee2f7",
+                        "surface-tint": "#4edea3",
+                        "on-error": "#690005",
+                        "secondary-fixed": "#d5e3fd",
+                        "surface": "#0e1321",
+                        "inverse-primary": "#006c49",
+                        "surface-dim": "#0e1321",
+                        "tertiary-fixed-dim": "#ffb3af",
+                        "outline-variant": "#3c4a42",
+                        "on-surface": "#dee2f7",
+                        "outline": "#86948a",
+                        "tertiary": "#ffb3af",
+                        "primary-fixed-dim": "#4edea3",
+                        "surface-variant": "#2f3444",
+                        "primary": "#4edea3",
+                        "on-surface-variant": "#bbcabf",
+                        "on-tertiary-fixed": "#410005"
+                    },
+                    fontFamily: {
+                        "headline": ["Manrope"],
+                        "body": ["Inter"],
+                        "label": ["Space Grotesk"]
+                    },
+                    borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+                },
+            },
+        }
+    </script>
+<style>
+        .material-symbols-outlined {
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+        }
+        .glass-card {
+            background: rgba(47, 52, 68, 0.6);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        ::-webkit-scrollbar { width: 4px; }
+        ::-webkit-scrollbar-track { background: #0e1321; }
+        ::-webkit-scrollbar-thumb { background: #2f3444; border-radius: 10px; }
+    </style>
+</head>
+<body class="bg-background text-on-background font-body select-none">
+<!-- Top Navigation Shell -->
+<nav class="bg-[#0e1321] flex justify-between items-center w-full px-6 h-16 fixed top-0 z-50">
+<div class="flex items-center gap-4">
+<div class="w-8 h-8 rounded-full bg-primary-container flex items-center justify-center overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Professional real estate agent headshot with confident expression, neutral background, soft studio lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCBEreNTZ2pg9tt6_oMDqq3RG24VudCCLRaie52O3_Z0P_rOcfp4OwAW4iuMQtSZt_Xom7vcJTW9nDKLS9QTPTjFMnkmDF88fV2oo5MEF1eC6uUcAdo_80WOxwv9U9t244j-827UqdQ504teb8kJWfrCHOTKQMxmNHXa-dk7oHzYD8KSPxWgp7wuGlLlg-KJ4Gv8qQ7Cw8ahQ0m1HjhLgtNPmGWCaIx0BTC0gLaFug4A-CEprSakB2po3SSeDqdQawI3ECekqugCw"/>
+</div>
+<span class="font-['Manrope'] tracking-tight font-bold uppercase text-xl text-[#10b981] tracking-tighter">WAR ROOM</span>
+</div>
+<div class="flex items-center gap-6">
+<div class="hidden md:flex gap-8">
+<span class="font-label text-[10px] uppercase tracking-widest text-[#4edea3] cursor-pointer">Intelligence</span>
+<span class="font-label text-[10px] uppercase tracking-widest text-slate-500 hover:text-white transition-colors cursor-pointer">Properties</span>
+<span class="font-label text-[10px] uppercase tracking-widest text-slate-500 hover:text-white transition-colors cursor-pointer">Network</span>
+</div>
+<button class="material-symbols-outlined text-[#10b981] hover:bg-[#2f3444] p-2 rounded-full transition-colors">settings</button>
+</div>
+</nav>
+<!-- Sidebar Navigation Shell (Hidden on Tablet/Mobile in favor of Layout) -->
+<aside class="hidden lg:flex flex-col h-screen fixed left-0 w-72 bg-[#161b2a] border-r border-[#3c4a42]/15 pt-20">
+<div class="px-6 py-4 flex items-center gap-3">
+<div class="w-10 h-10 rounded-xl bg-surface-container-highest flex items-center justify-center">
+<span class="material-symbols-outlined text-primary">dashboard</span>
+</div>
+<div>
+<p class="font-headline font-bold text-sm">Lead Agent</p>
+<p class="font-label text-[10px] text-primary uppercase">Online</p>
+</div>
+</div>
+<nav class="mt-8 px-4 space-y-2">
+<div class="flex items-center gap-3 px-4 py-3 text-[#4edea3] bg-[#2f3444] border-r-4 border-[#10b981] cursor-pointer">
+<span class="material-symbols-outlined">dashboard</span>
+<span class="font-medium text-sm">Dashboard</span>
+</div>
+<div class="flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-white hover:bg-[#1a1f2e] transition-all cursor-pointer">
+<span class="material-symbols-outlined">list_alt</span>
+<span class="font-medium text-sm">Inventory</span>
+</div>
+<div class="flex items-center gap-3 px-4 py-3 text-slate-400 hover:text-white hover:bg-[#1a1f2e] transition-all cursor-pointer">
+<span class="material-symbols-outlined">history_edu</span>
+<span class="font-medium text-sm">Client Logs</span>
+</div>
+</nav>
+</aside>
+<!-- Main Content Grid -->
+<main class="pt-16 pb-20 md:pb-0 h-screen flex flex-row overflow-hidden">
+<!-- Left Pane: Lead List (33%) -->
+<section class="w-full md:w-[33%] bg-surface flex flex-col border-r border-outline-variant/10">
+<div class="p-6 border-b border-outline-variant/5">
+<div class="flex justify-between items-end mb-6">
+<div>
+<h2 class="font-headline text-3xl font-extrabold tracking-tight">Leads</h2>
+<p class="font-label text-[10px] text-slate-500 uppercase tracking-widest mt-1">Active Pipeline</p>
+</div>
+<button class="bg-primary-container text-on-primary-container p-2 rounded-xl hover:scale-95 transition-transform">
+<span class="material-symbols-outlined">add</span>
+</button>
+</div>
+<div class="relative">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm">search</span>
+<input class="w-full bg-surface-container-low border-none rounded-xl pl-10 pr-4 py-2 text-sm focus:ring-1 focus:ring-primary/20 placeholder-slate-600" placeholder="Filter agents..." type="text"/>
+</div>
+</div>
+<div class="flex-1 overflow-y-auto p-4 space-y-3">
+<!-- Lead Card Active -->
+<div class="bg-surface-container-highest p-4 rounded-xl border-l-4 border-primary shadow-lg cursor-pointer">
+<div class="flex justify-between items-start">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-surface-container flex items-center justify-center overflow-hidden border border-primary/20">
+<img class="w-full h-full object-cover" data-alt="Close up portrait of a serious male client, dark studio lighting, professional attire" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCZ-Ve3h1_wZsqHWwgb7k73igAHFgPXwJMcA8Dz4PY2Loz81Lntcswvu_oBJtfiKARGfwofhHPbCQO1cg9Fc8dKk45xkS9uONEznPbrhkDbjgzrjzX8DfcK1DoRmPmshbsBBxucqYtOvDLGkl4rB3OIOWLT1Ivqb8tzl0rrt5c12UX-ZlvlNRiNLISnzk1suesi2bFHvJ4dMFBEpz3o3B0aM93ZZTUGCVLdz-DJrww4QqfR1MDnib8-l1sLwRA-cKpTobf-vDJj5A"/>
+</div>
+<div>
+<h4 class="text-sm font-bold text-primary">Marcus Thorne</h4>
+<p class="text-[10px] text-slate-400">High-Value Investor</p>
+</div>
+</div>
+<span class="text-[10px] font-label text-primary bg-primary/10 px-2 py-0.5 rounded-full">HOT</span>
+</div>
+<div class="mt-3 flex gap-2">
+<div class="h-1 flex-1 bg-primary rounded-full"></div>
+<div class="h-1 flex-1 bg-primary rounded-full"></div>
+<div class="h-1 flex-1 bg-surface-container rounded-full"></div>
+</div>
+</div>
+<!-- Lead Card -->
+<div class="bg-surface-container-low p-4 rounded-xl hover:bg-surface-container transition-colors cursor-pointer group">
+<div class="flex justify-between items-start">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center overflow-hidden grayscale group-hover:grayscale-0 transition-all">
+<img class="w-full h-full object-cover" data-alt="Middle-aged woman smiling warmly, soft natural outdoor lighting, professional atmosphere" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAq2kOV3NbbIbFmyZl4VfTKELuACxSCVm4vXjDm5wwwiRqt1pVBX5bdS-pdxvwDTfzcEDnuIyhbpiEOx7dhfWf4ENlWCoRXf5yVcTjywzze86eWKFudkjX4HNJeLt3f8e6ozKMLTmTztg5V1O24n0MOuuzGTFZ6X_RzddyjvbBrv8aB_lGFSSICzm9rHsUuWuuqnjTjz2UPFYr-SQb0Nd4zBmo0f-DQnNxh-LuieIOfBQuKUk8W1XUxP03We01Lp7L4P68vXFkJuw"/>
+</div>
+<div>
+<h4 class="text-sm font-bold text-slate-300">Elena Rodriguez</h4>
+<p class="text-[10px] text-slate-500">Residential Buyer</p>
+</div>
+</div>
+<span class="text-[10px] font-label text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">WARM</span>
+</div>
+</div>
+<!-- Lead Card -->
+<div class="bg-surface-container-low p-4 rounded-xl hover:bg-surface-container transition-colors cursor-pointer group">
+<div class="flex justify-between items-start">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center overflow-hidden grayscale group-hover:grayscale-0 transition-all">
+<img class="w-full h-full object-cover" data-alt="Portrait of a young entrepreneur, dynamic lighting, city skyline reflection in background" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDmv6y_GvI8dYrEagLTlsrNEl8WctZfMKc90Dbq-jchZaOnERMUMFTveipPCJbnMqLRta1vY6d8Fom7l2I7zSiK_n5h9B1L0pbUpNP9gs6XpqT6UjEzcbnebLZ7BV2d6qgC0rb92vZ3_pvAUXo1Nswtd_XRS8fYgqdK53ylDn32Gvq2X3BTpjf3cOD0BUp6gJnGLbwALsxUGFdU4R1V2-RVoLHIenJ2A4Qi9RCtSOQ_7HPU-yFVM54RwHrQcuLB3KJiB-hLJ-UC3g"/>
+</div>
+<div>
+<h4 class="text-sm font-bold text-slate-300">Julian Chen</h4>
+<p class="text-[10px] text-slate-500">Commercial Lease</p>
+</div>
+</div>
+<span class="text-[10px] font-label text-slate-500 bg-slate-800 px-2 py-0.5 rounded-full">NEW</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Right Pane: Lead Context (66%) -->
+<section class="hidden md:flex flex-1 bg-background flex-col overflow-hidden">
+<!-- Lead Header -->
+<header class="p-8 flex justify-between items-center bg-surface-container-low/30 backdrop-blur-md">
+<div class="flex items-center gap-6">
+<div class="relative">
+<div class="w-20 h-20 rounded-2xl overflow-hidden border-2 border-primary shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+<img class="w-full h-full object-cover" data-alt="Marcus Thorne, high-end investor, dramatic office lighting" src="https://lh3.googleusercontent.com/aida-public/AB6AXuBi1S-N5jlNcQP1vk30r60MNP4T9xPooC07zlXKepAoCVUmrWkvtD2ixp9auZJVQhwuLk9CjsWrl5Lo5OlFTG1WiQXDlV4RsnGkAX0gK7bR7kJMx11kS6kHFbCneULMRnRtQfUD_P_9KPsjueNHlog7vOTkPLHYoiRDIqP_4gRVp3nTO-6vOkNK2XpuTNnM0lss7WvBMMeniTIx2-ysP4dGmuLX1ZHDbfkp829FgK9MKPMB1YCIZjWtiz-RPUc2bThrYMNbDi4nQg"/>
+</div>
+<div class="absolute -bottom-2 -right-2 bg-primary w-6 h-6 rounded-lg flex items-center justify-center border-2 border-background">
+<span class="material-symbols-outlined text-[14px] text-on-primary" style="font-variation-settings: 'FILL' 1;">verified</span>
+</div>
+</div>
+<div>
+<h1 class="font-headline text-4xl font-black text-on-background tracking-tight">Marcus Thorne</h1>
+<div class="flex items-center gap-4 mt-2">
+<span class="font-label text-xs text-primary flex items-center gap-1">
+<span class="material-symbols-outlined text-sm">location_on</span>
+                                GREENWICH VILLAGE, NY
+                            </span>
+<span class="font-label text-xs text-slate-500 flex items-center gap-1">
+<span class="material-symbols-outlined text-sm">payments</span>
+                                BUDGET: $4.5M - $6.2M
+                            </span>
+</div>
+</div>
+</div>
+<!-- High-Contrast Vibe Gauge -->
+<div class="text-right">
+<p class="font-label text-[10px] uppercase tracking-tighter text-slate-400 mb-1">Sentiment Velocity</p>
+<div class="flex items-end gap-1 h-12">
+<div class="w-2 bg-primary/20 h-4 rounded-t-sm"></div>
+<div class="w-2 bg-primary/40 h-6 rounded-t-sm"></div>
+<div class="w-2 bg-primary/60 h-10 rounded-t-sm"></div>
+<div class="w-2 bg-primary h-8 rounded-t-sm"></div>
+<div class="w-2 bg-primary shadow-[0_0_10px_#4edea3] h-12 rounded-t-sm"></div>
+</div>
+<p class="font-headline font-black text-primary text-xl mt-1">OPTIMISTIC</p>
+</div>
+</header>
+<div class="flex-1 overflow-y-auto p-8 space-y-12">
+<!-- Memory Timeline Section -->
+<section>
+<h3 class="font-label text-xs text-slate-500 uppercase tracking-[0.2em] mb-6">Memory Timeline</h3>
+<div class="space-y-6 relative border-l border-outline-variant/10 ml-4 pl-8">
+<!-- Timeline Event: Meeting -->
+<div class="relative group">
+<div class="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]"></div>
+<div class="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
+<div class="flex justify-between items-start mb-4">
+<span class="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">CONFERENCE CALL • 10:42 AM</span>
+<span class="material-symbols-outlined text-slate-500 text-sm">more_horiz</span>
+</div>
+<h4 class="font-headline font-bold text-lg mb-2">Final walk-through scheduled for 124 Perry St.</h4>
+<div class="bg-surface-container-lowest p-4 rounded-lg">
+<p class="font-label text-sm text-on-surface-variant leading-relaxed italic">
+                                        "The natural light in the morning is a non-negotiable for my partner. Let's make sure the <span class="text-primary" style="text-shadow: 0 0 8px #4edea3;">penthouse</span> access is cleared by Thursday."
+                                    </p>
+</div>
+</div>
+</div>
+<!-- Timeline Event: Automated Analysis -->
+<div class="relative group">
+<div class="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-surface-container-highest border-4 border-background"></div>
+<div class="glass-card p-6 rounded-xl border border-white/5 opacity-80 group-hover:opacity-100 transition-all">
+<div class="flex justify-between items-start mb-4">
+<span class="font-label text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded">AI ANALYSIS • YESTERDAY</span>
+</div>
+<div class="flex gap-6">
+<div class="flex-1">
+<h4 class="font-headline font-bold text-lg mb-2">Portfolio Alignment Detected</h4>
+<p class="text-sm text-slate-400">Client's recent searches align with 85% of luxury multi-family zoning trends in West Village.</p>
+</div>
+<div class="w-24 h-24 rounded-lg overflow-hidden shrink-0 border border-outline-variant/20">
+<img class="w-full h-full object-cover" data-alt="Aerial architectural view of luxury apartment complex with rooftop garden and modern glass facade" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB6OVQvIgsB6WcvGSE1ss0m43ouq7snrqa9igRy7H089EdP3XVipCFzOcBtKfGLrVSacuIrACHORWjna9qPCtMiEFGB1ibqF8H1umGHQqIXNzfo899QQd90CxVCg4gfVVbARJieZk6O--5HRa0Cz-nYOy48LIv2dPZIVnet_qny8N6K6HTF1a9hbqFHdgkpkwHEK7-__IG3sBTRgDMRUsI0CIsIQU45cyGYF9AZZkXK1NCrHAWwp6PyhPT6pYXJAbHWkXizGqzJyQ"/>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- Data Terminal Section -->
+<section class="grid grid-cols-2 gap-6">
+<div class="bg-surface-container-lowest p-6 rounded-xl border border-outline-variant/5">
+<h5 class="font-label text-[10px] text-slate-500 uppercase tracking-widest mb-4">Transaction History</h5>
+<div class="space-y-3">
+<div class="flex justify-between items-center py-2 border-b border-outline-variant/5">
+<span class="text-sm font-medium">Tribeca Loft A</span>
+<span class="text-sm font-label text-primary">$3.2M</span>
+</div>
+<div class="flex justify-between items-center py-2 border-b border-outline-variant/5">
+<span class="text-sm font-medium">Gramercy Suite</span>
+<span class="text-sm font-label text-primary">$1.8M</span>
+</div>
+<div class="flex justify-between items-center py-2">
+<span class="text-sm font-medium">Chelsea Garden</span>
+<span class="text-sm font-label text-slate-500 font-label">PENDING</span>
+</div>
+</div>
+</div>
+<div class="bg-primary/5 p-6 rounded-xl border border-primary/10 flex flex-col justify-between">
+<div>
+<h5 class="font-label text-[10px] text-primary uppercase tracking-widest mb-2">Next Suggested Move</h5>
+<p class="font-headline font-bold text-lg leading-tight">Send 'Off-Market' dossier for 45 Greene St.</p>
+</div>
+<button class="mt-4 w-full bg-gradient-to-br from-primary-container to-primary py-3 rounded-lg font-bold text-on-primary text-sm shadow-[0_10px_20px_rgba(16,185,129,0.2)] active:scale-95 transition-all">
+                            EXECUTE AGENT ACTION
+                        </button>
+</div>
+</section>
+</div>
+</section>
+</main>
+<!-- Bottom Nav for Mobile/Tablet context -->
+<footer class="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 pb-6 pt-3 bg-[#161b2a]/80 backdrop-blur-xl shadow-[0_-10px_30px_rgba(0,0,0,0.5)] rounded-t-2xl">
+<div class="flex flex-col items-center justify-center text-[#4edea3] bg-[#2f3444] rounded-xl px-3 py-1">
+<span class="material-symbols-outlined">insights</span>
+<span class="font-['Space_Grotesk'] text-[10px] uppercase tracking-widest">Intelligence</span>
+</div>
+<div class="flex flex-col items-center justify-center text-slate-400 opacity-60">
+<span class="material-symbols-outlined">domain</span>
+<span class="font-['Space_Grotesk'] text-[10px] uppercase tracking-widest">Properties</span>
+</div>
+<div class="flex flex-col items-center justify-center text-slate-400 opacity-60">
+<span class="material-symbols-outlined">add_call</span>
+<span class="font-['Space_Grotesk'] text-[10px] uppercase tracking-widest">Call</span>
+</div>
+<div class="flex flex-col items-center justify-center text-slate-400 opacity-60">
+<span class="material-symbols-outlined">hub</span>
+<span class="font-['Space_Grotesk'] text-[10px] uppercase tracking-widest">Network</span>
+</div>
+</footer>
+</body></html>

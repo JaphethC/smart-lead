@@ -1,0 +1,6 @@
+{
+  "/page": "app/page.js",
+  "/inventory/page": "app/inventory/page.js",
+  "/market-pulse/page": "app/market-pulse/page.js",
+  "/client-logs/page": "app/client-logs/page.js"
+}
