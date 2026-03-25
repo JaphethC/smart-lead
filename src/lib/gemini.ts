@@ -1,11 +1,9 @@
-import { GoogleGenerativeAI } from '@google/generative-ai'
-
-function getClient() {
-  const apiKey = process.env.GEMINI_API_KEY
+function getApiKey() {
+  const apiKey = process.env.OPENROUTER_API_KEY
   if (!apiKey) {
-    throw new Error('GEMINI_API_KEY is not configured. Add it in Secrets.')
+    throw new Error('OPENROUTER_API_KEY is not configured. Add it in Secrets.')
   }
-  return new GoogleGenerativeAI(apiKey)
+  return apiKey
 }
 
 export interface ExtractedMemory {
@@ -18,7 +16,7 @@ export interface ExtractedMemory {
   strategy_tip: string | null
 }
 
-const MODEL = 'gemini-2.5-flash'
+const MODEL = 'google/gemini-2.5-flash'
 
 const SYSTEM_PROMPT = `You are a high-end Real Estate Strategy Agent operating in Springfield, MO. Analyze the provided text (Email or Call Transcript) and return a JSON object to update the Lead's intelligence profile.
 
@@ -46,7 +44,7 @@ const OUTPUT_SCHEMA = `{
   "strategy_tip": "ONE hyper-specific next action, e.g.: 'They have a golden retriever named Max — text the new listing at 432 E Rountree Dr with the fenced half-acre and mention it's 2 blocks from Sequiota Park'"
 }`
 
-function parseGeminiJson(raw: string): ExtractedMemory {
+function parseJson(raw: string): ExtractedMemory {
   const cleaned = raw
     .replace(/^```json\s*/i, '')
     .replace(/^```\s*/i, '')
@@ -64,16 +62,42 @@ function parseGeminiJson(raw: string): ExtractedMemory {
   }
 }
 
+async function callOpenRouter(prompt: string): Promise<string> {
+  const apiKey = getApiKey()
+  
+  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      messages: [
+        { role: 'system', content: SYSTEM_PROMPT },
+        { role: 'user', content: prompt },
+      ],
+      temperature: 0.7,
+    }),
+  })
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    throw new Error(`OpenRouter API error: ${response.status} ${JSON.stringify(error)}`)
+  }
+
+  const data = await response.json()
+  const content = data.choices?.[0]?.message?.content
+  if (!content) {
+    throw new Error('No content in OpenRouter response')
+  }
+  return content
+}
+
 export async function extractMemoryFromEmail(
   emailBody: string,
   leadName: string
 ): Promise<ExtractedMemory> {
-  const client = getClient()
-  const model = client.getGenerativeModel({
-    model: MODEL,
-    systemInstruction: SYSTEM_PROMPT,
-  })
-
   const prompt = `Analyze this inbound EMAIL from lead "${leadName}" and extract structured intelligence.
 
 EMAIL CONTENT:
@@ -84,8 +108,8 @@ ${OUTPUT_SCHEMA}
 
 Return empty arrays for fields where nothing is found. Never return null for array fields.`
 
-  const result = await model.generateContent(prompt)
-  return parseGeminiJson(result.response.text().trim())
+  const result = await callOpenRouter(prompt)
+  return parseJson(result.trim())
 }
 
 export async function extractMemoryFromTranscript(
@@ -93,12 +117,6 @@ export async function extractMemoryFromTranscript(
   leadName: string,
   existingMemory: Partial<ExtractedMemory>
 ): Promise<ExtractedMemory> {
-  const client = getClient()
-  const model = client.getGenerativeModel({
-    model: MODEL,
-    systemInstruction: SYSTEM_PROMPT,
-  })
-
   const prompt = `Analyze this CALL TRANSCRIPT SEGMENT with lead "${leadName}".
 
 ALREADY KNOWN (do not repeat):
@@ -121,6 +139,6 @@ Extract only NEW information not already captured. If the transcript contains no
 Return ONLY a valid JSON object matching this schema (no markdown fences):
 ${OUTPUT_SCHEMA}`
 
-  const result = await model.generateContent(prompt)
-  return parseGeminiJson(result.response.text().trim())
+  const result = await callOpenRouter(prompt)
+  return parseJson(result.trim())
 }

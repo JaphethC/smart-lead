@@ -1,15 +1,13 @@
 /**
  * Persona Engine
  * ─────────────
- * Uses Gemini AI to classify inbound real-estate emails and extract structured
- * intelligence that feeds directly into each lead's Cognitive Core.
+ * Uses OpenRouter (proxying Gemini 2.5 Flash) to classify inbound real-estate emails
+ * and extract structured intelligence that feeds directly into each lead's Cognitive Core.
  *
  * Two email types:
  *   • "new_lead"              – structured website / IDX form submission
  *   • "ongoing_conversation"  – natural-language reply from a known contact
  */
-
-import { GoogleGenerativeAI } from '@google/generative-ai'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -44,18 +42,47 @@ export interface EmailContext {
   existingLeadName?: string
 }
 
-// ─── Gemini client ────────────────────────────────────────────────────────────
+// ─── OpenRouter client ──────────────────────────────────────────────────────
 
-function getGemini() {
-  const key = process.env.GEMINI_API_KEY
-  if (!key) throw new Error('GEMINI_API_KEY is not configured')
-  return new GoogleGenerativeAI(key).getGenerativeModel({
-    model: 'gemini-2.5-flash',
-    systemInstruction: SYSTEM_PROMPT,
-  })
+function getApiKey() {
+  const key = process.env.OPENROUTER_API_KEY
+  if (!key) throw new Error('OPENROUTER_API_KEY is not configured')
+  return key
 }
 
-// ─── System Prompt ────────────────────────────────────────────────────────────
+async function callOpenRouter(systemPrompt: string, userPrompt: string): Promise<string> {
+  const apiKey = getApiKey()
+  
+  const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      model: 'google/gemini-2.5-flash',
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+      temperature: 0.7,
+    }),
+  })
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    throw new Error(`OpenRouter API error: ${response.status} ${JSON.stringify(error)}`)
+  }
+
+  const data = await response.json()
+  const content = data.choices?.[0]?.message?.content
+  if (!content) {
+    throw new Error('No content in OpenRouter response')
+  }
+  return content
+}
+
+// ─── System Prompt ────────────────────────────────────────────────────────
 
 const SYSTEM_PROMPT = `You are a Real Estate CRM Intelligence Engine specializing in the Springfield, MO market.
 You analyze inbound emails sent to a real estate agent and return structured JSON profiles.
@@ -78,7 +105,7 @@ CLASSIFICATION RULES:
 
 OUTPUT: Return ONLY a valid JSON object — no markdown, no explanation.`
 
-// ─── Output Schema ────────────────────────────────────────────────────────────
+// ─── Output Schema ────────────────────────────────────────────────────────
 
 const OUTPUT_SCHEMA = `{
   "email_type": "new_lead | ongoing_conversation",
@@ -135,8 +162,6 @@ function parseJson(raw: string): PersonaExtraction {
  * For ongoing conversations, pass `existingMemory` so the AI only adds new info.
  */
 export async function analyzeEmail(ctx: EmailContext): Promise<PersonaExtraction> {
-  const model = getGemini()
-
   const existingContext = ctx.existingMemory
     ? `\nALREADY KNOWN ABOUT THIS LEAD (do not repeat, only add NEW info):
 ${JSON.stringify(
@@ -163,11 +188,11 @@ ${existingContext}
 Return ONLY a valid JSON object matching this exact schema:
 ${OUTPUT_SCHEMA}`
 
-  const result = await model.generateContent(prompt)
-  return parseJson(result.response.text().trim())
+  const result = await callOpenRouter(SYSTEM_PROMPT, prompt)
+  return parseJson(result.trim())
 }
 
-// ─── Memory Merger ────────────────────────────────────────────────────────────
+// ─── Memory Merger ────────────────────────────────────────────────────────
 
 /**
  * Merges a new PersonaExtraction into an existing context_memory JSONB object.
@@ -203,7 +228,7 @@ export function mergeIntoMemory(
   }
 }
 
-// ─── Note Analysis ────────────────────────────────────────────────────────────
+// ─── Note Analysis ────────────────────────────────────────────────────────
 
 const NOTE_SCHEMA = `{
   "property_interest": "specific address or area mentioned in the note, or null",
@@ -243,8 +268,6 @@ export async function analyzeAgentNote(
   }
 
   try {
-    const model = getGemini()
-
     const existingContext = existingMemory
       ? `\n\nALREADY KNOWN (do not repeat, only extract NEW info from the note):\n${JSON.stringify(
           {
@@ -273,8 +296,8 @@ ${existingContext}
 Return ONLY a valid JSON object matching this exact schema (no markdown, no explanation):
 ${NOTE_SCHEMA}`
 
-    const result = await model.generateContent(prompt)
-    const text = result.response.text().trim()
+    const result = await callOpenRouter(SYSTEM_PROMPT, prompt)
+    const text = result.trim()
     const cleaned = text
       .replace(/^```json\s*/i, '')
       .replace(/^```\s*/i, '')
