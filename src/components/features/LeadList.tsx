@@ -15,10 +15,14 @@ export default function LeadList({ selectedId, onSelect }: LeadListProps) {
     fetch('/api/leads')
       .then((r) => r.json())
       .then((data) => {
+        console.log('[LeadList] Fetched leads:', data?.length, 'leads')
         setLeads(data || [])
         setLoading(false)
       })
-      .catch(() => setLoading(false))
+      .catch((err) => {
+        console.error('[LeadList] Error fetching leads:', err)
+        setLoading(false)
+      })
   }, [])
 
   const statusColor: Record<string, string> = {
