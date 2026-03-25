@@ -12,24 +12,95 @@ export default function LeadList({ selectedId, onSelect }: LeadListProps) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    fetch('/api/leads')
-      .then((r) => r.json())
-      .then((data) => {
-        console.log('[LeadList] Fetched leads:', data?.length, 'total')
-        console.log('[LeadList] Lead names:', data?.map((l: Lead) => l.name))
-        setLeads(data || [])
-        setLoading(false)
-      })
-      .catch((err) => {
-        console.error('[LeadList] Error fetching leads:', err)
-        setLoading(false)
-      })
+    const fetchLeads = () => {
+      fetch('/api/leads')
+        .then((r) => r.json())
+        .then((data) => {
+          setLeads(data || [])
+          setLoading(false)
+        })
+        .catch(() => setLoading(false))
+    }
+    fetchLeads()
+    const interval = setInterval(fetchLeads, 30_000)
+    return () => clearInterval(interval)
   }, [])
 
   const statusColor: Record<string, string> = {
     HOT: 'text-primary bg-primary/10',
     WARM: 'text-slate-400 bg-slate-800',
     NEW: 'text-slate-400 bg-slate-800',
+  }
+
+  const staleLeads = leads.filter((l) => l.isStale)
+  const activeLeads = leads.filter((l) => !l.isStale)
+
+  const renderLead = (lead: Lead) => {
+    const isActive = lead.id === selectedId
+    const createdMsAgo = lead.createdAt ? Date.now() - new Date(lead.createdAt).getTime() : Infinity
+    const isCritical = !lead.lastContactedAt && lead.contactCount === 0
+      && createdMsAgo > 5 * 60 * 1000
+      && createdMsAgo < 24 * 60 * 60 * 1000
+
+    return (
+      <button
+        key={lead.id}
+        onClick={() => onSelect(lead)}
+        className={`w-full text-left p-4 rounded-xl transition-all cursor-pointer ${
+          isActive
+            ? 'bg-surface-container-highest border-l-4 border-primary shadow-lg'
+            : isCritical
+            ? 'bg-red-950/30 border border-red-500/30 hover:bg-red-950/50 animate-pulse'
+            : lead.isStale
+            ? 'bg-orange-950/20 border border-orange-500/20 hover:bg-orange-950/30'
+            : 'bg-surface-container-low hover:bg-surface-container group'
+        }`}
+      >
+        <div className="flex justify-between items-start">
+          <div className="flex items-center gap-3">
+            <div className={`w-10 h-10 rounded-full flex items-center justify-center overflow-hidden border ${
+              isActive
+                ? 'bg-surface-container border-primary/20'
+                : isCritical
+                ? 'bg-red-950/50 border-red-500/40'
+                : lead.isStale
+                ? 'bg-orange-950/40 border-orange-500/30'
+                : 'bg-surface-container border-transparent grayscale group-hover:grayscale-0 transition-all'
+            }`}>
+              <span className={`material-symbols-outlined ${
+                isCritical ? 'text-red-400' : lead.isStale ? 'text-orange-400' : 'text-primary'
+              }`}>person</span>
+            </div>
+            <div>
+              <h4 className={`text-sm font-bold ${
+                isActive ? 'text-primary' : isCritical ? 'text-red-300' : lead.isStale ? 'text-orange-200' : 'text-slate-300'
+              }`}>
+                {lead.name}
+              </h4>
+              <p className="text-[10px] text-slate-500">
+                {isCritical ? '⚠ Call now — 5 min window' : lead.isStale ? '⏰ Needs follow-up' : lead.type}
+              </p>
+            </div>
+          </div>
+          <span className={`text-[10px] font-label px-2 py-0.5 rounded-full ${
+            isCritical
+              ? 'text-red-300 bg-red-500/20'
+              : lead.isStale
+              ? 'text-orange-300 bg-orange-500/20'
+              : statusColor[lead.status] || 'text-slate-500 bg-slate-800'
+          }`}>
+            {isCritical ? 'CRITICAL' : lead.isStale ? 'STALE' : lead.status}
+          </span>
+        </div>
+        {isActive && (
+          <div className="mt-3 flex gap-2">
+            <div className={`h-1 flex-1 rounded-full ${isCritical ? 'bg-red-500' : 'bg-primary'}`} />
+            <div className={`h-1 flex-1 rounded-full ${isCritical ? 'bg-red-500' : 'bg-primary'}`} />
+            <div className="h-1 flex-1 bg-surface-container rounded-full" />
+          </div>
+        )}
+      </button>
+    )
   }
 
   return (
@@ -60,44 +131,36 @@ export default function LeadList({ selectedId, onSelect }: LeadListProps) {
         ) : leads.length === 0 ? (
           <div className="text-slate-500 text-sm text-center py-8">No leads found. Try refreshing.</div>
         ) : (
-          leads.map((lead) => {
-            const isActive = lead.id === selectedId
-            return (
-              <button
-                key={lead.id}
-                onClick={() => onSelect(lead)}
-                className={`w-full text-left p-4 rounded-xl transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-surface-container-highest border-l-4 border-primary shadow-lg'
-                    : 'bg-surface-container-low hover:bg-surface-container group'
-                }`}
-              >
-                <div className="flex justify-between items-start">
-                  <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-full bg-surface-container flex items-center justify-center overflow-hidden ${isActive ? 'border border-primary/20' : 'border border-transparent grayscale group-hover:grayscale-0 transition-all'}`}>
-                      <span className="material-symbols-outlined text-primary">person</span>
-                    </div>
-                    <div>
-                      <h4 className={`text-sm font-bold ${isActive ? 'text-primary' : 'text-slate-300'}`}>
-                        {lead.name}
-                      </h4>
-                      <p className="text-[10px] text-slate-500">{lead.type}</p>
-                    </div>
-                  </div>
-                  <span className={`text-[10px] font-label px-2 py-0.5 rounded-full ${statusColor[lead.status] || 'text-slate-500 bg-slate-800'}`}>
-                    {lead.status}
+          <>
+            {/* Needs Attention — Stale leads */}
+            {staleLeads.length > 0 && (
+              <div className="mb-2">
+                <div className="flex items-center gap-2 mb-2 px-1">
+                  <span className="material-symbols-outlined text-orange-400 text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>schedule</span>
+                  <p className="font-label text-[9px] uppercase tracking-[0.15em] text-orange-400">Needs Attention</p>
+                  <span className="ml-auto font-label text-[9px] text-orange-400 bg-orange-500/15 px-2 py-0.5 rounded-full">
+                    {staleLeads.length}
                   </span>
                 </div>
-                {isActive && (
-                  <div className="mt-3 flex gap-2">
-                    <div className="h-1 flex-1 bg-primary rounded-full" />
-                    <div className="h-1 flex-1 bg-primary rounded-full" />
-                    <div className="h-1 flex-1 bg-surface-container rounded-full" />
-                  </div>
+                <div className="space-y-2">
+                  {staleLeads.map(renderLead)}
+                </div>
+                <div className="border-t border-outline-variant/10 my-3" />
+              </div>
+            )}
+
+            {/* Active leads */}
+            {activeLeads.length > 0 && (
+              <div>
+                {staleLeads.length > 0 && (
+                  <p className="font-label text-[9px] uppercase tracking-[0.15em] text-slate-600 px-1 mb-2">Active</p>
                 )}
-              </button>
-            )
-          })
+                <div className="space-y-2">
+                  {activeLeads.map(renderLead)}
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
     </section>

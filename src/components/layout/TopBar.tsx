@@ -1,6 +1,13 @@
 'use client'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import SettingsDialog from '@/components/features/SettingsDialog'
+
+interface RiskData {
+  atRiskCount: number
+  commissionAtRisk: number
+  staleCount: number
+  criticalCount: number
+}
 
 interface TopBarProps {
   title?: string
@@ -9,6 +16,22 @@ interface TopBarProps {
 
 export default function TopBar({ title = 'Activity Pulse', badge = 'LIVE FEED' }: TopBarProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [risk, setRisk] = useState<RiskData | null>(null)
+
+  useEffect(() => {
+    const fetchRisk = () => {
+      fetch('/api/leads/risk')
+        .then((r) => r.json())
+        .then((d) => { if (!d.error) setRisk(d) })
+        .catch(() => {})
+    }
+    fetchRisk()
+    const interval = setInterval(fetchRisk, 60_000)
+    return () => clearInterval(interval)
+  }, [])
+
+  const formatCurrency = (n: number) =>
+    n >= 1000 ? `$${(n / 1000).toFixed(0)}K` : `$${n}`
 
   return (
     <>
@@ -23,7 +46,28 @@ export default function TopBar({ title = 'Activity Pulse', badge = 'LIVE FEED' }
             </span>
           )}
         </div>
-        <div className="flex items-center gap-6">
+
+        <div className="flex items-center gap-4">
+          {risk && risk.atRiskCount > 0 && (
+            <div className="flex items-center gap-2 bg-red-950/60 border border-red-500/30 rounded-xl px-4 py-2 animate-pulse">
+              <span className="material-symbols-outlined text-red-400 text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
+                emergency_home
+              </span>
+              <div>
+                <p className="font-label text-[9px] uppercase tracking-widest text-red-400">Commission at Risk</p>
+                <p className="font-headline font-bold text-red-300 text-sm leading-none">
+                  {formatCurrency(risk.commissionAtRisk)}
+                </p>
+              </div>
+              <div className="ml-1 text-right">
+                <p className="font-label text-[9px] text-red-400/70">{risk.staleCount} stale</p>
+                {risk.criticalCount > 0 && (
+                  <p className="font-label text-[9px] text-red-300">{risk.criticalCount} critical</p>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="hidden md:flex items-center gap-2 text-slate-500 font-label text-xs uppercase tracking-widest">
             <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
             Syncing Intelligence

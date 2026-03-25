@@ -33,6 +33,7 @@ export interface PersonaExtraction {
   suggested_tips: string[]
   sentiment_label: SentimentLabel
   strategy_tip: string | null
+  memory_nuggets: string[]
 }
 
 export interface EmailContext {
@@ -91,6 +92,7 @@ const OUTPUT_SCHEMA = `{
   "neighborhoods": ["Springfield MO neighborhood names mentioned"],
   "specific_needs": ["must-have property features"],
   "facts": ["key facts: family size, pets, employer, kids ages, motivations"],
+  "memory_nuggets": ["personal details to build rapport: kids names, pets, employer, hobbies, life events — e.g. 'Has 2 kids: Emma and Jake', 'Dog named Biscuit', 'Works at CoxHealth'"],
   "suggested_tips": ["2-3 specific talking points for the agent"],
   "sentiment_label": "High Intent | Just Browsing | Frustrated | null",
   "strategy_tip": "ONE hyper-specific next action for the agent right now or null"
@@ -119,6 +121,7 @@ function parseJson(raw: string): PersonaExtraction {
     neighborhoods: Array.isArray(p.neighborhoods) ? p.neighborhoods : [],
     specific_needs: Array.isArray(p.specific_needs) ? p.specific_needs : [],
     facts: Array.isArray(p.facts) ? p.facts : [],
+    memory_nuggets: Array.isArray(p.memory_nuggets) ? p.memory_nuggets : [],
     suggested_tips: Array.isArray(p.suggested_tips) ? p.suggested_tips : [],
     sentiment_label: p.sentiment_label ?? null,
     strategy_tip: p.strategy_tip ?? null,
@@ -185,6 +188,7 @@ export function mergeIntoMemory(
     budget: extracted.budget || existing.budget || null,
     neighborhoods: mergeArr(existing.neighborhoods, extracted.neighborhoods),
     specific_needs: mergeArr(existing.specific_needs, extracted.specific_needs),
+    memory_nuggets: mergeArr(existing.memory_nuggets, extracted.memory_nuggets),
     suggested_tips: extracted.suggested_tips.length
       ? extracted.suggested_tips
       : (existing.suggested_tips || []),

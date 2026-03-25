@@ -17,6 +17,10 @@ export interface Lead {
   avatar?: string
   touchpoints?: number
   matchPct?: number
+  lastContactedAt?: string | null
+  contactCount?: number
+  isStale?: boolean
+  createdAt?: string
 }
 
 export const LEADS: Lead[] = [

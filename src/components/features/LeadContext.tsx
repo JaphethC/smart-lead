@@ -9,6 +9,24 @@ interface LeadContextProps {
 
 type Tab = 'overview' | 'actions'
 
+function ElapsedTimer({ createdAt }: { createdAt?: string }) {
+  const [elapsed, setElapsed] = useState(() => {
+    if (!createdAt) return 0
+    return Math.floor((Date.now() - new Date(createdAt).getTime()) / 1000)
+  })
+
+  if (typeof window !== 'undefined') {
+    setTimeout(() => {
+      if (!createdAt) return
+      setElapsed(Math.floor((Date.now() - new Date(createdAt).getTime()) / 1000))
+    }, 1000)
+  }
+
+  const mins = Math.floor(elapsed / 60)
+  const secs = elapsed % 60
+  return <span>{mins}m {secs.toString().padStart(2, '0')}s</span>
+}
+
 export default function LeadContext({ lead }: LeadContextProps) {
   const { memory, isLive } = useLeadMemory(lead.id)
   const agentPhone = useAgentPhone()
@@ -22,6 +40,12 @@ export default function LeadContext({ lead }: LeadContextProps) {
     setTimeout(() => setToast(null), 3500)
   }
 
+  const recordContact = async () => {
+    try {
+      await fetch(`/api/leads/${lead.id}/contact`, { method: 'POST' })
+    } catch {}
+  }
+
   const handleCall = async () => {
     setCallLoading(true)
     try {
@@ -31,8 +55,12 @@ export default function LeadContext({ lead }: LeadContextProps) {
         body: JSON.stringify({ to: lead.phone, name: lead.name, leadId: lead.id, agentPhone }),
       })
       const data = await res.json()
-      if (res.ok) showToast(data.message || `Call bridge established with ${lead.name}`)
-      else showToast(data.error || 'Call failed')
+      if (res.ok) {
+        showToast(data.message || `Call bridge established with ${lead.name}`)
+        await recordContact()
+      } else {
+        showToast(data.error || 'Call failed')
+      }
     } catch {
       showToast('Call failed — check Twilio credentials')
     }
@@ -42,19 +70,29 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const handleEmail = async () => {
     setEmailLoading(true)
     try {
+      const valueScript = lead.isStale && memory.budget
+        ? `Hi ${lead.name},\n\nI wanted to reach out because a new listing just came up in ${memory.neighborhoods?.[0] || lead.location || 'your area'} that fits your budget of ${memory.budget}. This is an off-market opportunity I thought you'd want to know about first.\n\nBest regards,\nLead Agent`
+        : `Hi ${lead.name},\n\nWe have an exclusive off-market opportunity that aligns with your criteria.\n\nBest regards,\nLead Agent`
+
       const res = await fetch('/api/email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           to: lead.email,
           name: lead.name,
-          subject: `Intelligence Brief — ${lead.name}`,
-          message: `Hi ${lead.name},\n\nWe have an exclusive off-market opportunity that aligns with your criteria.\n\nBest regards,\nLead Agent`,
+          subject: lead.isStale
+            ? `New Listing Alert — ${memory.neighborhoods?.[0] || lead.location || 'Your Area'}`
+            : `Intelligence Brief — ${lead.name}`,
+          message: valueScript,
         }),
       })
       const data = await res.json()
-      if (res.ok) showToast(`Email sent to ${lead.name}`)
-      else showToast(data.error || 'Email failed')
+      if (res.ok) {
+        showToast(`Email sent to ${lead.name}`)
+        await recordContact()
+      } else {
+        showToast(data.error || 'Email failed')
+      }
     } catch {
       showToast('Email failed — check SendGrid credentials')
     }
@@ -67,12 +105,18 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const hasTips = memory.suggested_tips && memory.suggested_tips.length > 0
   const hasHighlights = memory.transcript_highlights && memory.transcript_highlights.length > 0
   const hasNeighborhoods = memory.neighborhoods && memory.neighborhoods.length > 0
+  const hasNuggets = memory.memory_nuggets && memory.memory_nuggets.length > 0
 
   const nextMove = hasTips
     ? memory.suggested_tips[0]
     : lead.note
       ? `Follow up on: ${lead.note.slice(0, 60)}…`
       : `Send Off-Market dossier for ${lead.viewingProperty || 'new listing'}.`
+
+  const isNewUncontacted = !lead.lastContactedAt && lead.contactCount === 0
+  const createdMsAgo = lead.createdAt ? Date.now() - new Date(lead.createdAt).getTime() : Infinity
+  const isWithin5Min = createdMsAgo < 5 * 60 * 1000
+  const isCritical = isNewUncontacted && createdMsAgo > 5 * 60 * 1000 && createdMsAgo < 24 * 60 * 60 * 1000
 
   return (
     <section className="hidden md:flex flex-1 bg-background flex-col overflow-hidden relative">
@@ -86,15 +130,34 @@ export default function LeadContext({ lead }: LeadContextProps) {
       <header className="p-6 lg:p-8 flex justify-between items-center bg-surface-container-low/30 backdrop-blur-md border-b border-outline-variant/10 shrink-0">
         <div className="flex items-center gap-5">
           <div className="relative">
-            <div className="w-16 h-16 lg:w-20 lg:h-20 rounded-2xl overflow-hidden border-2 border-primary shadow-[0_0_20px_rgba(16,185,129,0.2)] bg-surface-container-highest flex items-center justify-center">
-              <span className="material-symbols-outlined text-3xl text-primary">person</span>
+            <div className={`w-16 h-16 lg:w-20 lg:h-20 rounded-2xl overflow-hidden border-2 ${isCritical ? 'border-red-500 animate-pulse' : 'border-primary'} shadow-[0_0_20px_rgba(16,185,129,0.2)] bg-surface-container-highest flex items-center justify-center`}>
+              <span className={`material-symbols-outlined text-3xl ${isCritical ? 'text-red-400' : 'text-primary'}`}>person</span>
             </div>
-            <div className="absolute -bottom-2 -right-2 bg-primary w-6 h-6 rounded-lg flex items-center justify-center border-2 border-background">
-              <span className="material-symbols-outlined text-[14px] text-on-primary" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
+            <div className={`absolute -bottom-2 -right-2 ${isCritical ? 'bg-red-500' : 'bg-primary'} w-6 h-6 rounded-lg flex items-center justify-center border-2 border-background`}>
+              <span className="material-symbols-outlined text-[14px] text-on-primary" style={{ fontVariationSettings: "'FILL' 1" }}>
+                {isCritical ? 'warning' : 'verified'}
+              </span>
             </div>
           </div>
           <div>
-            <h1 className="font-headline text-3xl lg:text-4xl font-black text-on-background tracking-tight">{lead.name}</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="font-headline text-3xl lg:text-4xl font-black text-on-background tracking-tight">{lead.name}</h1>
+              {lead.isStale && (
+                <span className="px-2 py-0.5 rounded-full bg-orange-500/15 text-orange-400 border border-orange-500/30 font-label text-[10px] uppercase tracking-widest">
+                  Stale
+                </span>
+              )}
+              {isCritical && (
+                <span className="px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 border border-red-500/30 font-label text-[10px] uppercase tracking-widest animate-pulse">
+                  Critical
+                </span>
+              )}
+              {isWithin5Min && (
+                <span className="px-2 py-0.5 rounded-full bg-primary/15 text-primary border border-primary/30 font-label text-[10px] uppercase tracking-widest">
+                  New Lead
+                </span>
+              )}
+            </div>
             <div className="flex items-center gap-4 mt-2">
               {lead.location && (
                 <span className="font-label text-xs text-primary flex items-center gap-1">
@@ -106,6 +169,12 @@ export default function LeadContext({ lead }: LeadContextProps) {
                 <span className="font-label text-xs text-slate-500 flex items-center gap-1">
                   <span className="material-symbols-outlined text-sm">payments</span>
                   BUDGET: {memory.budget || lead.budget}
+                </span>
+              )}
+              {lead.contactCount !== undefined && (
+                <span className="font-label text-xs text-slate-500 flex items-center gap-1">
+                  <span className="material-symbols-outlined text-sm">call</span>
+                  {lead.contactCount} contacts
                 </span>
               )}
               <span className={`flex items-center gap-1 text-[10px] font-label ${isLive ? 'text-primary' : 'text-slate-500'}`}>
@@ -126,19 +195,60 @@ export default function LeadContext({ lead }: LeadContextProps) {
                   className="w-2 rounded-t-sm"
                   style={{
                     height: `${(h / 100) * 48}px`,
-                    background: `rgba(78, 222, 163, ${h / 100})`,
-                    boxShadow: i === bars.length - 1 ? '0 0 10px #4edea3' : 'none',
+                    background: isCritical
+                      ? `rgba(239, 68, 68, ${h / 100})`
+                      : `rgba(78, 222, 163, ${h / 100})`,
+                    boxShadow: i === bars.length - 1
+                      ? isCritical ? '0 0 10px #ef4444' : '0 0 10px #4edea3'
+                      : 'none',
                   }}
                 />
               ))}
             </div>
-            <p className="font-headline font-black text-primary text-xl mt-1">{lead.sentiment}</p>
+            <p className={`font-headline font-black text-xl mt-1 ${isCritical ? 'text-red-400' : 'text-primary'}`}>
+              {lead.sentiment}
+            </p>
           </div>
         )}
       </header>
 
+      {/* Critical / Stale Alerts */}
+      {isCritical && (
+        <div className="mx-6 mt-4 p-4 rounded-xl border border-red-500/40 bg-red-950/40 flex items-start gap-3 animate-pulse">
+          <span className="material-symbols-outlined text-red-400 shrink-0" style={{ fontVariationSettings: "'FILL' 1" }}>alarm</span>
+          <div className="flex-1">
+            <p className="font-label text-xs text-red-400 uppercase tracking-widest font-bold">5-Minute Window Expired</p>
+            <p className="text-sm text-red-300 mt-0.5">
+              78% of leads go to the first responder. Time elapsed: <span className="font-bold font-mono">
+                <ElapsedTimer createdAt={lead.createdAt} />
+              </span>
+            </p>
+          </div>
+          <button
+            onClick={handleCall}
+            className="px-3 py-1.5 bg-red-500 text-white rounded-lg font-label text-xs font-bold uppercase shrink-0 active:scale-95"
+          >
+            CALL NOW
+          </button>
+        </div>
+      )}
+
+      {lead.isStale && !isCritical && (
+        <div className="mx-6 mt-4 p-4 rounded-xl border border-orange-500/30 bg-orange-950/30 flex items-start gap-3">
+          <span className="material-symbols-outlined text-orange-400 shrink-0" style={{ fontVariationSettings: "'FILL' 1" }}>schedule</span>
+          <div>
+            <p className="font-label text-xs text-orange-400 uppercase tracking-widest font-bold">3-3-3 Rule: Needs Attention</p>
+            <p className="text-sm text-orange-300/80 mt-0.5">
+              {lead.lastContactedAt
+                ? `Last contacted ${Math.floor((Date.now() - new Date(lead.lastContactedAt).getTime()) / (1000 * 60 * 60 * 24))} days ago — 3-day follow-up rule triggered.`
+                : 'Never contacted — send a value-added message to re-engage.'}
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Tab Bar */}
-      <div className="flex border-b border-outline-variant/10 bg-surface-container-low/20 shrink-0">
+      <div className="flex border-b border-outline-variant/10 bg-surface-container-low/20 shrink-0 mt-4">
         {(['overview', 'actions'] as Tab[]).map((tab) => {
           const active = activeTab === tab
           return (
@@ -162,12 +272,31 @@ export default function LeadContext({ lead }: LeadContextProps) {
       {activeTab === 'overview' && (
         <div className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-8 lg:space-y-10">
 
+          {/* Memory Nuggets — Relationship Context (shown prominently) */}
+          {hasNuggets && (
+            <section>
+              <h3 className="font-label text-xs text-primary uppercase tracking-[0.2em] mb-4 flex items-center gap-2">
+                <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>favorite</span>
+                Relationship Context
+              </h3>
+              <div className="grid grid-cols-2 gap-3">
+                {memory.memory_nuggets.map((nugget, i) => (
+                  <div key={i} className="bg-primary/5 border border-primary/15 rounded-xl p-4 flex items-start gap-3">
+                    <span className="material-symbols-outlined text-primary text-sm shrink-0 mt-0.5" style={{ fontVariationSettings: "'FILL' 1" }}>
+                      {i % 3 === 0 ? 'person' : i % 3 === 1 ? 'home' : 'work'}
+                    </span>
+                    <p className="text-xs text-on-surface leading-relaxed">{nugget}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Memory Timeline */}
           <section>
             <h3 className="font-label text-xs text-slate-500 uppercase tracking-[0.2em] mb-6">Memory Timeline</h3>
             <div className="space-y-6 relative border-l border-outline-variant/10 ml-4 pl-8">
 
-              {/* Live transcript highlights */}
               {hasHighlights && memory.transcript_highlights.slice(-2).map((highlight, i) => (
                 <div key={`hl-${i}`} className="relative group">
                   <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
@@ -183,7 +312,6 @@ export default function LeadContext({ lead }: LeadContextProps) {
                 </div>
               ))}
 
-              {/* AI-extracted facts */}
               {hasFacts && (
                 <div className="relative group">
                   <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
@@ -204,7 +332,6 @@ export default function LeadContext({ lead }: LeadContextProps) {
                 </div>
               )}
 
-              {/* Specific needs */}
               {hasNeeds && (
                 <div className="relative group">
                   <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-surface-container-highest border-4 border-background" />
@@ -224,7 +351,6 @@ export default function LeadContext({ lead }: LeadContextProps) {
                 </div>
               )}
 
-              {/* Static fallback */}
               {!hasHighlights && !hasFacts && (
                 <div className="relative group">
                   <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
@@ -279,10 +405,21 @@ export default function LeadContext({ lead }: LeadContextProps) {
               </div>
             </div>
 
-            <div className="bg-primary/5 p-6 rounded-xl border border-primary/10 flex flex-col justify-between">
+            <div className={`${lead.isStale ? 'bg-orange-950/30 border-orange-500/20' : 'bg-primary/5 border-primary/10'} p-6 rounded-xl border flex flex-col justify-between`}>
               <div>
-                <h5 className="font-label text-[10px] text-primary uppercase tracking-widest mb-2">Next Suggested Move</h5>
-                <p className="font-headline font-bold text-lg leading-tight">{nextMove}</p>
+                <h5 className={`font-label text-[10px] ${lead.isStale ? 'text-orange-400' : 'text-primary'} uppercase tracking-widest mb-2`}>
+                  {lead.isStale ? 'Value-Added Script' : 'Next Suggested Move'}
+                </h5>
+                {lead.isStale ? (
+                  <p className="font-headline font-bold text-lg leading-tight text-orange-200">
+                    {memory.neighborhoods?.length
+                      ? `Tell ${lead.name.split(' ')[0]} about the new listing in ${memory.neighborhoods[0]} that fits their ${memory.budget || 'budget'}.`
+                      : `Share market update with ${lead.name.split(' ')[0]} — new off-market opportunities in ${lead.location || 'their target area'}.`
+                    }
+                  </p>
+                ) : (
+                  <p className="font-headline font-bold text-lg leading-tight">{nextMove}</p>
+                )}
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <button
@@ -296,11 +433,15 @@ export default function LeadContext({ lead }: LeadContextProps) {
                 <button
                   onClick={handleEmail}
                   disabled={emailLoading}
-                  className="py-3 rounded-lg font-headline font-bold text-on-primary text-sm shadow-[0_10px_20px_rgba(16,185,129,0.2)] active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60"
-                  style={{ background: 'linear-gradient(135deg, #10b981, #4edea3)' }}
+                  className={`py-3 rounded-lg font-headline font-bold text-sm shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60 ${
+                    lead.isStale
+                      ? 'bg-orange-500 text-white'
+                      : 'text-on-primary'
+                  }`}
+                  style={!lead.isStale ? { background: 'linear-gradient(135deg, #10b981, #4edea3)' } : {}}
                 >
                   <span className="material-symbols-outlined text-sm">mail</span>
-                  {emailLoading ? 'Sending…' : 'Email'}
+                  {emailLoading ? 'Sending…' : lead.isStale ? 'Re-Engage' : 'Email'}
                 </button>
               </div>
             </div>
@@ -312,7 +453,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
       {activeTab === 'actions' && (
         <div className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-5">
 
-          {/* Sentiment — AI label + match bar */}
+          {/* Sentiment badge */}
           <div className="space-y-3 pb-1">
             <div className="flex items-center gap-3">
               {memory.sentiment_label ? (
@@ -351,15 +492,58 @@ export default function LeadContext({ lead }: LeadContextProps) {
             </div>
           </div>
 
+          {/* 3-3-3 Rule Tracker */}
+          <div className={`p-4 rounded-xl border ${lead.isStale ? 'border-orange-500/30 bg-orange-950/20' : 'border-outline-variant/10 bg-surface-container-low/30'}`}>
+            <div className="flex items-center justify-between mb-3">
+              <span className={`font-label text-[10px] uppercase tracking-widest ${lead.isStale ? 'text-orange-400' : 'text-slate-500'}`}>
+                3-3-3 Follow-Up Rule
+              </span>
+              <span className={`font-label text-[10px] font-bold ${lead.isStale ? 'text-orange-400' : 'text-primary'}`}>
+                {lead.contactCount || 0} contacts logged
+              </span>
+            </div>
+            <div className="flex gap-2">
+              {[
+                { label: 'Week 1', target: 3 },
+                { label: 'Month 1', target: 6 },
+                { label: 'Month 3', target: 9 },
+              ].map((phase, pi) => {
+                const phaseCount = Math.min(Math.max((lead.contactCount || 0) - pi * 3, 0), 3)
+                return (
+                  <div key={phase.label} className="flex-1">
+                    <p className="font-label text-[9px] text-slate-600 uppercase mb-1.5">{phase.label}</p>
+                    <div className="flex gap-1">
+                      {[0, 1, 2].map((dot) => (
+                        <div
+                          key={dot}
+                          className={`flex-1 h-1.5 rounded-full ${
+                            dot < phaseCount
+                              ? 'bg-primary'
+                              : lead.isStale && pi === 0
+                              ? 'bg-orange-500/30'
+                              : 'bg-surface-container-highest'
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <p className="font-label text-[9px] text-slate-600 mt-1">{phaseCount}/3</p>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
           {/* Primary CTAs */}
           <button
             onClick={handleCall}
             disabled={callLoading}
-            className="w-full py-4 rounded-xl font-headline font-bold flex items-center justify-center gap-3 shadow-[0_10px_30px_rgba(16,185,129,0.2)] active:scale-95 transition-transform disabled:opacity-60"
-            style={{ background: 'linear-gradient(135deg, #10b981, #4edea3)', color: '#003824' }}
+            className={`w-full py-4 rounded-xl font-headline font-bold flex items-center justify-center gap-3 shadow-[0_10px_30px_rgba(16,185,129,0.2)] active:scale-95 transition-transform disabled:opacity-60 ${
+              isCritical ? 'animate-pulse' : ''
+            }`}
+            style={{ background: isCritical ? '#dc2626' : 'linear-gradient(135deg, #10b981, #4edea3)', color: '#fff' }}
           >
             <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>add_call</span>
-            {callLoading ? 'CONNECTING…' : 'ESTABLISH CALL BRIDGE'}
+            {callLoading ? 'CONNECTING…' : isCritical ? 'CALL NOW — 78% WIN RATE' : 'ESTABLISH CALL BRIDGE'}
           </button>
 
           <button
@@ -368,8 +552,26 @@ export default function LeadContext({ lead }: LeadContextProps) {
             className="w-full py-3 rounded-xl font-headline font-bold flex items-center justify-center gap-3 bg-surface-container-highest text-primary hover:bg-surface-container-high transition-colors active:scale-95 disabled:opacity-60"
           >
             <span className="material-symbols-outlined">mail</span>
-            {emailLoading ? 'SENDING…' : 'SEND INTELLIGENCE BRIEF'}
+            {emailLoading ? 'SENDING…' : lead.isStale ? 'SEND VALUE-ADDED EMAIL' : 'SEND INTELLIGENCE BRIEF'}
           </button>
+
+          {/* Memory Nuggets — Relationship Context in Actions tab */}
+          {hasNuggets && (
+            <div className="p-5 rounded-xl border border-primary/20 bg-primary/5 space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>favorite</span>
+                <h3 className="font-label text-xs uppercase tracking-[0.2em] text-primary">Relationship Context</h3>
+              </div>
+              <ul className="space-y-2">
+                {memory.memory_nuggets.map((nugget, i) => (
+                  <li key={i} className="text-xs text-on-surface leading-relaxed flex gap-2">
+                    <span className="text-primary shrink-0">♥</span>
+                    <span>{nugget}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* AI Tips */}
           {hasTips && (
@@ -390,7 +592,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
             </div>
           )}
 
-          {/* Strategy Tip — single Gemini recommendation */}
+          {/* Strategy Tip */}
           {memory.strategy_tip && (
             <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-4 flex gap-3">
               <span className="material-symbols-outlined text-amber-400 text-sm shrink-0 mt-0.5" style={{ fontVariationSettings: "'FILL' 1" }}>tips_and_updates</span>
@@ -412,6 +614,27 @@ export default function LeadContext({ lead }: LeadContextProps) {
               <div>
                 <p className="text-[10px] font-label text-slate-500 uppercase tracking-widest mb-1">Budget</p>
                 <p className="text-sm text-primary font-bold">{memory.budget}</p>
+              </div>
+            )}
+
+            {memory.intent && (
+              <div>
+                <p className="text-[10px] font-label text-slate-500 uppercase tracking-widest mb-1">Intent</p>
+                <p className="text-sm text-on-surface capitalize">{memory.intent}</p>
+              </div>
+            )}
+
+            {memory.urgency && (
+              <div>
+                <p className="text-[10px] font-label text-slate-500 uppercase tracking-widest mb-1">Urgency</p>
+                <p className="text-sm text-amber-300">{memory.urgency}</p>
+              </div>
+            )}
+
+            {memory.property_interest && (
+              <div>
+                <p className="text-[10px] font-label text-slate-500 uppercase tracking-widest mb-1">Property Interest</p>
+                <p className="text-sm text-on-surface">{memory.property_interest}</p>
               </div>
             )}
 
@@ -492,14 +715,6 @@ export default function LeadContext({ lead }: LeadContextProps) {
                 </div>
               </div>
             )}
-          </div>
-
-          {/* Footer status */}
-          <div className="flex items-center gap-2 pt-1">
-            <span className="material-symbols-outlined text-slate-500 text-sm">hub</span>
-            <span className="font-label text-[10px] text-slate-500 uppercase tracking-widest">
-              {isLive ? 'Live Intelligence Active' : 'Connecting...'}
-            </span>
           </div>
         </div>
       )}

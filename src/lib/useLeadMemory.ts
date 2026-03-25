@@ -10,6 +10,11 @@ export interface ContextMemory {
   transcript_highlights: string[]
   sentiment_label: 'High Intent' | 'Just Browsing' | 'Frustrated' | null
   strategy_tip: string | null
+  memory_nuggets: string[]
+  intent?: string | null
+  urgency?: string | null
+  property_interest?: string | null
+  financing_status?: string | null
 }
 
 const defaultMemory = (): ContextMemory => ({
@@ -21,6 +26,7 @@ const defaultMemory = (): ContextMemory => ({
   transcript_highlights: [],
   sentiment_label: null,
   strategy_tip: null,
+  memory_nuggets: [],
 })
 
 export function useLeadMemory(leadId: string | null) {
