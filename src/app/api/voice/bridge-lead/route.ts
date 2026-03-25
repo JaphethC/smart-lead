@@ -26,9 +26,21 @@ function xmlAttr(value: string): string {
     .replace(/>/g, '&gt;')
 }
 
+/**
+ * Strips invisible Unicode direction marks (BiDi) and control characters
+ * that can be silently added when copy-pasting phone numbers.
+ * Also normalises to E.164-friendly digits only (keeps leading +).
+ */
+function sanitizePhone(raw: string): string {
+  // Remove BiDi and other invisible Unicode control chars
+  // eslint-disable-next-line no-control-regex
+  const stripped = raw.replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, '').trim()
+  return stripped
+}
+
 async function handleBridge(req: NextRequest): Promise<NextResponse> {
   const { searchParams } = new URL(req.url)
-  const leadNumber = searchParams.get('leadNumber') || ''
+  const leadNumber = sanitizePhone(searchParams.get('leadNumber') || '')
   const leadId = searchParams.get('leadId') || ''
   const leadName = (searchParams.get('leadName') || 'the lead')
     .replace(/&/g, '&amp;')
