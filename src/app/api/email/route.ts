@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import nodemailer from 'nodemailer'
 
 export async function POST(req: NextRequest) {
   const { to, name, subject, message } = await req.json()
@@ -7,23 +8,28 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Recipient and subject are required' }, { status: 400 })
   }
 
-  const apiKey = process.env.SENDGRID_API_KEY
-  const fromEmail = process.env.SENDGRID_FROM_EMAIL || 'noreply@warroom.app'
+  const gmailUser = process.env.GMAIL_USER || 'campfireburro@gmail.com'
+  const gmailAppPassword = process.env.GMAIL_APP_PASSWORD
 
-  if (!apiKey) {
+  if (!gmailAppPassword) {
     return NextResponse.json(
-      { error: 'SendGrid API key not configured. Set SENDGRID_API_KEY in environment.' },
+      { error: 'Gmail app password not configured. Set GMAIL_APP_PASSWORD in environment.' },
       { status: 503 }
     )
   }
 
   try {
-    const sgMail = require('@sendgrid/mail')
-    sgMail.setApiKey(apiKey)
+    const transporter = nodemailer.createTransport({
+      service: 'gmail',
+      auth: {
+        user: gmailUser,
+        pass: gmailAppPassword,
+      },
+    })
 
-    const msg = {
+    const mailOptions = {
+      from: `Lead Agent <${gmailUser}>`,
       to,
-      from: fromEmail,
       subject,
       text: message || `Hi ${name},\n\nFollowing up on your recent inquiry.\n\nBest regards,\nLead Agent`,
       html: `
@@ -38,14 +44,15 @@ export async function POST(req: NextRequest) {
       `,
     }
 
-    await sgMail.send(msg)
+    await transporter.sendMail(mailOptions)
 
     return NextResponse.json({
       success: true,
       message: `Email sent to ${name || to}`,
     })
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Unknown error'
-    return NextResponse.json({ error: message }, { status: 500 })
+    const errorMessage = err instanceof Error ? err.message : 'Unknown error'
+    console.error('[Email] Error sending via Gmail:', errorMessage)
+    return NextResponse.json({ error: errorMessage }, { status: 500 })
   }
 }
