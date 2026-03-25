@@ -157,7 +157,9 @@ async function createNewLead(
   rawFrom: string,
   existingMemory: Record<string, unknown>
 ): Promise<string> {
-  const name = extraction.lead_name || rawFrom.split('<')[0].trim() || 'Unknown Lead'
+  let name = extraction.lead_name || rawFrom.split('<')[0].trim() || 'Unknown Lead'
+  // Remove surrounding quotes from email header names
+  name = name.replace(/^["']|["']$/g, '').trim()
   const baseSlug = slugify(name)
 
   // Ensure unique ID
