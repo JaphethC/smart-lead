@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
 import { Lead } from '@/lib/leads'
-import { useLeadMemory, useSettings } from '@/lib/useLeadMemory'
+import { useLeadMemory, useSettings, useAgentPhone } from '@/lib/useLeadMemory'
 
 // ── Elapsed timer ──────────────────────────────────────────────────────────────
 function ElapsedBadge({ createdAt }: { createdAt?: string }) {
@@ -26,6 +26,7 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
   onRefresh: () => void
 }) {
   const { memory } = useLeadMemory(lead.id)
+  const agentPhone = useAgentPhone()
   const [callLoading, setCallLoading] = useState(false)
   const [emailLoading, setEmailLoading] = useState(false)
   const [contactMethod, setContactMethod] = useState('in-person')
@@ -36,6 +37,9 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
   const [deletingNote, setDeletingNote] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [tab, setTab] = useState<'overview' | 'actions'>('overview')
+  const [showCallDialog, setShowCallDialog] = useState(false)
+  const [callLeadPhone, setCallLeadPhone] = useState('')
+  const [callAgentPhone, setCallAgentPhone] = useState('')
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -75,17 +79,31 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
   const isCritical = !lead.lastContactedAt && lead.contactCount === 0
     && createdMsAgo > windowMs && createdMsAgo < 24 * 60 * 60 * 1000
 
+  const openCallDialog = () => {
+    setCallLeadPhone(lead.phone || '')
+    setCallAgentPhone(agentPhone || '')
+    setShowCallDialog(true)
+  }
+
   const handleCall = async () => {
+    const targetPhone = callLeadPhone.trim()
+    if (!targetPhone) return
+    setShowCallDialog(false)
     setCallLoading(true)
     try {
       const res = await fetch('/api/call', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: lead.phone, name: lead.name }),
+        body: JSON.stringify({
+          to: targetPhone,
+          name: lead.name,
+          leadId: lead.id,
+          agentPhone: callAgentPhone.trim() || agentPhone,
+        }),
       })
       const data = await res.json()
       if (res.ok) {
-        showToast(`Calling ${lead.name}…`)
+        showToast(data.message || `Call bridge active — calling ${lead.name}…`)
         await fetch(`/api/leads/${lead.id}/contact`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method: 'phone' }) })
         onRefresh()
       } else {
@@ -378,11 +396,67 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
             </>
           )}
 
+          {/* Pre-Call Dialog */}
+          {showCallDialog && (
+            <div
+              className="fixed inset-0 z-[100] flex items-end justify-center bg-black/60 backdrop-blur-sm pb-safe"
+              onClick={(e) => { if (e.target === e.currentTarget) setShowCallDialog(false) }}
+            >
+              <div className="bg-[#131929] border border-white/10 rounded-t-2xl shadow-2xl w-full max-w-lg overflow-hidden">
+                <div className="px-5 pt-5 pb-4 border-b border-white/5 flex items-center justify-between">
+                  <div>
+                    <p className="font-label text-[10px] uppercase tracking-widest text-primary mb-0.5">Call Bridge</p>
+                    <h3 className="font-headline font-bold text-base text-on-surface">{lead.name}</h3>
+                  </div>
+                  <button onClick={() => setShowCallDialog(false)} className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-slate-400">
+                    <span className="material-symbols-outlined text-lg">close</span>
+                  </button>
+                </div>
+                <div className="px-5 py-4 space-y-4">
+                  <div>
+                    <label className="font-label text-[10px] uppercase tracking-widest text-slate-400 block mb-1.5">Lead&apos;s Phone Number</label>
+                    <input
+                      type="tel"
+                      value={callLeadPhone}
+                      onChange={(e) => setCallLeadPhone(e.target.value)}
+                      placeholder="+1 (417) 555-0100"
+                      autoFocus
+                      className="w-full bg-surface-container border border-white/8 rounded-xl px-4 py-3 font-label text-sm text-on-surface placeholder-slate-600 focus:outline-none focus:border-primary/50"
+                    />
+                    {!callLeadPhone && <p className="font-label text-[10px] text-amber-500/80 mt-1">Required — enter the number to dial</p>}
+                  </div>
+                  <div>
+                    <label className="font-label text-[10px] uppercase tracking-widest text-slate-400 block mb-1.5">Your Callback Number <span className="text-slate-600 normal-case">(rings first)</span></label>
+                    <input
+                      type="tel"
+                      value={callAgentPhone}
+                      onChange={(e) => setCallAgentPhone(e.target.value)}
+                      placeholder="+1 (417) 555-0000"
+                      className="w-full bg-surface-container border border-white/8 rounded-xl px-4 py-3 font-label text-sm text-on-surface placeholder-slate-600 focus:outline-none focus:border-primary/50"
+                    />
+                  </div>
+                </div>
+                <div className="px-5 pb-6 grid grid-cols-2 gap-3">
+                  <button onClick={() => setShowCallDialog(false)} className="py-3 rounded-xl font-headline font-bold text-sm bg-surface-container text-slate-400 active:scale-95">Cancel</button>
+                  <button
+                    onClick={handleCall}
+                    disabled={!callLeadPhone.trim() || callLoading}
+                    className="py-3 rounded-xl font-headline font-bold text-sm text-white flex items-center justify-center gap-2 active:scale-95 disabled:opacity-40"
+                    style={{ background: isCritical ? '#dc2626' : 'linear-gradient(135deg, #10b981, #4edea3)' }}
+                  >
+                    <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>add_call</span>
+                    {callLoading ? 'Connecting…' : 'Call Now'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {tab === 'actions' && (
             <>
               {/* Primary CTAs */}
               <button
-                onClick={handleCall}
+                onClick={openCallDialog}
                 disabled={callLoading}
                 className={`w-full py-4 rounded-xl font-headline font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-60 ${isCritical ? 'animate-pulse' : ''}`}
                 style={{ background: isCritical ? '#dc2626' : 'linear-gradient(135deg, #10b981, #4edea3)', color: '#fff' }}

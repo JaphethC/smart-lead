@@ -7,6 +7,7 @@ interface CriticalLead {
   id: string
   name: string
   elapsedMs: number
+  phone?: string
 }
 
 const activityItems = [
@@ -117,11 +118,15 @@ export default function ActivityFeed() {
       const leads: Lead[] = await leadsRes.json()
       if (!risk.error) {
         setRiskData(risk)
-        setCriticalLeads(risk.criticalLeads || [])
+        const enriched = (risk.criticalLeads || []).map((cl: CriticalLead) => ({
+          ...cl,
+          phone: leads.find((l: Lead) => l.id === cl.id)?.phone || '',
+        }))
+        setCriticalLeads(enriched)
         setWindowMinutes(risk.windowMinutes ?? 5)
         setCriticalEnabled(risk.criticalEnabled !== false)
       }
-      setStaleLeads(leads.filter((l) => l.isStale))
+      setStaleLeads(leads.filter((l: Lead) => l.isStale))
     } catch {}
   }, [])
 
@@ -132,16 +137,20 @@ export default function ActivityFeed() {
   }, [fetchRisk])
 
   const handleCall = async (name: string, phone: string, leadId?: string) => {
+    if (!phone) {
+      showToast('Open this lead to enter a phone number before calling')
+      return
+    }
     setLoading(1)
     try {
       const res = await fetch('/api/call', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: phone, name }),
+        body: JSON.stringify({ to: phone, name, leadId }),
       })
       const data = await res.json()
       if (res.ok) {
-        showToast(`Call initiated to ${name}`)
+        showToast(data.message || `Call bridge active — calling ${name}…`)
         if (leadId) await fetch(`/api/leads/${leadId}/contact`, { method: 'POST' })
       } else {
         showToast(data.error || 'Call failed')
@@ -257,7 +266,7 @@ export default function ActivityFeed() {
                   </div>
                   <div className="flex gap-2">
                     <button
-                      onClick={() => handleCall(cl.name, '', cl.id)}
+                      onClick={() => handleCall(cl.name, cl.phone || '', cl.id)}
                       className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-red-500 text-white font-label text-xs font-bold uppercase tracking-widest hover:bg-red-600 transition-colors active:scale-95"
                     >
                       <span className="material-symbols-outlined text-sm">add_call</span>

@@ -30,6 +30,10 @@ export default function IntelligencePanel({
   }
 
   const handleCall = async () => {
+    if (!phone) {
+      showToast('No phone number on file — open this lead to add one')
+      return
+    }
     setCallLoading(true)
     try {
       const res = await fetch('/api/call', {
