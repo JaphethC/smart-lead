@@ -16,13 +16,24 @@ A Next.js 14 PWA ("War Room") — a bespoke real estate intelligence dashboard f
 - **Email (inbound)**: IMAP via `imapflow` + `mailparser`
 - **Language**: TypeScript
 
-### Voice Bridge Flow
+### Voice Bridge Flow — Outbound (Agent initiates)
 1. App calls agent phone first with a webhook URL pointing to `/api/voice/bridge-lead`
 2. Agent answers → Twilio hits bridge webhook → returns `<Dial>` TwiML connecting agent to lead
-3. Conversation recorded in dual-channel (channel 0 = agent, channel 1 = lead)
-4. On completion: transcription callback hits `/api/voice/transcription-callback`
+3. Conversation recorded (mono, both sides)
+4. On completion: recording callback hits `/api/voice/transcription-callback`
 5. AI (`analyzeCallTranscript`) extracts intelligence + implicit signals → updates `context_memory`
 6. SSE stream pushes `memory_update` event to desktop UI within 3 seconds
+
+### Voice Bridge Flow — Inbound (Lead calls Twilio number)
+1. Lead calls the Twilio number → Twilio POSTs to `/api/voice/inbound`
+2. Inbound handler: extracts caller phone → DB lookup by last 10 digits → resolves agent phone from settings
+3. Calls agent via REST API with webhook URL pointing to `/api/voice/agent-join`
+4. Puts lead in conference room (hold music) with `record="record-from-start"`
+5. Agent answers → `/api/voice/agent-join` announces caller, joins same conference room
+6. Both parties in call → conference recording fires same transcription pipeline when complete
+7. Lead's `last_contacted_at` + `contact_count` updated on inbound call receipt
+
+**Twilio console setup required**: Set the Voice webhook for your Twilio phone number to `[app-url]/api/voice/inbound`
 
 ### Project Structure
 ```
@@ -42,7 +53,9 @@ src/
         [id]/stream/route.ts      — SSE stream: pushes memory_update every 3s
         [id]/contact/route.ts     — POST: log contact attempt
       voice/
-        bridge-lead/route.ts      — TwiML webhook: <Dial> TwiML (agent → lead bridge)
+        bridge-lead/route.ts      — TwiML webhook: <Dial> TwiML (agent → lead bridge, outbound)
+        inbound/route.ts          — TwiML webhook: handles inbound calls from leads to Twilio number
+        agent-join/route.ts       — TwiML webhook: agent answers inbound bridge; announces caller, joins conference
         transcription-callback/   — Twilio transcript + recording callbacks → AI enrichment
       webhooks/
         call-transcript/route.ts  — Legacy Twilio transcription callback (uses analyzeCallTranscript)

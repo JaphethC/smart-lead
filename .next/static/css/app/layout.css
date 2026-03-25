@@ -718,6 +718,9 @@ body{
 .inline-flex{
   display: inline-flex;
 }
+.table{
+  display: table;
+}
 .grid{
   display: grid;
 }
@@ -1035,6 +1038,9 @@ body{
 .whitespace-nowrap{
   white-space: nowrap;
 }
+.break-all{
+  word-break: break-all;
+}
 .rounded{
   border-radius: 0.125rem;
 }
@@ -1105,6 +1111,9 @@ body{
 .border-background{
   --tw-border-opacity: 1;
   border-color: rgb(14 19 33 / var(--tw-border-opacity, 1));
+}
+.border-blue-500\/10{
+  border-color: rgb(59 130 246 / 0.1);
 }
 .border-blue-500\/20{
   border-color: rgb(59 130 246 / 0.2);
@@ -1217,6 +1226,9 @@ body{
 }
 .bg-blue-500\/10{
   background-color: rgb(59 130 246 / 0.1);
+}
+.bg-blue-500\/5{
+  background-color: rgb(59 130 246 / 0.05);
 }
 .bg-orange-500{
   --tw-bg-opacity: 1;
@@ -1491,6 +1503,9 @@ body{
 .pr-4{
   padding-right: 1rem;
 }
+.pt-1{
+  padding-top: 0.25rem;
+}
 .pt-16{
   padding-top: 4rem;
 }
@@ -1650,6 +1665,9 @@ body{
   --tw-text-opacity: 1;
   color: rgb(219 234 254 / var(--tw-text-opacity, 1));
 }
+.text-blue-200\/60{
+  color: rgb(191 219 254 / 0.6);
+}
 .text-blue-200\/80{
   color: rgb(191 219 254 / 0.8);
 }
@@ -1660,6 +1678,9 @@ body{
 .text-blue-400{
   --tw-text-opacity: 1;
   color: rgb(96 165 250 / var(--tw-text-opacity, 1));
+}
+.text-blue-400\/80{
+  color: rgb(96 165 250 / 0.8);
 }
 .text-on-background{
   --tw-text-opacity: 1;
@@ -1869,6 +1890,11 @@ body{
 .outline-none{
   outline: 2px solid transparent;
   outline-offset: 2px;
+}
+.ring{
+  --tw-ring-offset-shadow: var(--tw-ring-inset) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
+  --tw-ring-shadow: var(--tw-ring-inset) 0 0 0 calc(3px + var(--tw-ring-offset-width)) var(--tw-ring-color);
+  box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
 }
 .grayscale{
   --tw-grayscale: grayscale(100%);

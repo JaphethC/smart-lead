@@ -429,10 +429,13 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
                       <span className="material-symbols-outlined text-blue-400 text-lg shrink-0 mt-0.5">info</span>
                       <div className="flex-1">
                         <p className="font-label text-[11px] uppercase tracking-widest text-blue-300 mb-0.5">
-                          How calls arrive
+                          How calls work
                         </p>
                         <p className="font-label text-[11px] text-blue-200/80">
                           Both you and {lead.name} will receive a call from <span className="font-semibold text-blue-100">{formatPhoneNumber(settings.twilio_phone_number)}</span>
+                        </p>
+                        <p className="font-label text-[11px] text-blue-200/60 mt-1">
+                          If {lead.name} calls that number, your phone will ring automatically.
                         </p>
                       </div>
                     </div>
