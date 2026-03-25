@@ -205,7 +205,8 @@ export function mergeIntoMemory(
   function mergeArr(a: unknown, b: unknown): string[] {
     const base = Array.isArray(a) ? (a as string[]) : []
     const next = Array.isArray(b) ? (b as string[]) : []
-    return [...new Set([...base, ...next])].slice(0, 20)
+    const combined = Array.from(new Set([...base, ...next]))
+    return combined.slice(0, 20)
   }
 
   return {
