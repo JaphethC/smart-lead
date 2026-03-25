@@ -2,6 +2,7 @@
 import { useState, useEffect } from 'react'
 import { Lead } from '@/lib/leads'
 import { useSettings } from '@/lib/useLeadMemory'
+import AddLeadModal from './AddLeadModal'
 
 interface LeadListProps {
   selectedId: string
@@ -11,6 +12,7 @@ interface LeadListProps {
 export default function LeadList({ selectedId, onSelect }: LeadListProps) {
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(true)
+  const [addModalOpen, setAddModalOpen] = useState(false)
   const settings = useSettings()
 
   useEffect(() => {
@@ -115,7 +117,10 @@ export default function LeadList({ selectedId, onSelect }: LeadListProps) {
             <h2 className="font-headline text-2xl lg:text-3xl font-extrabold tracking-tight">Leads</h2>
             <p className="font-label text-[10px] text-slate-500 uppercase tracking-widest mt-1">Active Pipeline</p>
           </div>
-          <button className="bg-primary-container text-on-primary-container p-2 rounded-xl hover:scale-95 transition-transform">
+          <button
+            onClick={() => setAddModalOpen(true)}
+            className="bg-primary-container text-on-primary-container p-2 rounded-xl hover:scale-95 transition-transform active:scale-90"
+          >
             <span className="material-symbols-outlined">add</span>
           </button>
         </div>
@@ -167,6 +172,14 @@ export default function LeadList({ selectedId, onSelect }: LeadListProps) {
           </>
         )}
       </div>
+      <AddLeadModal
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        onSuccess={(newLead) => {
+          setLeads([newLead, ...leads])
+          onSelect(newLead)
+        }}
+      />
     </section>
   )
 }
