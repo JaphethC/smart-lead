@@ -1,0 +1,200 @@
+/**
+ * Persona Engine
+ * ─────────────
+ * Uses Gemini AI to classify inbound real-estate emails and extract structured
+ * intelligence that feeds directly into each lead's Cognitive Core.
+ *
+ * Two email types:
+ *   • "new_lead"              – structured website / IDX form submission
+ *   • "ongoing_conversation"  – natural-language reply from a known contact
+ */
+
+import { GoogleGenerativeAI } from '@google/generative-ai'
+
+// ─── Types ───────────────────────────────────────────────────────────────────
+
+export type EmailType = 'new_lead' | 'ongoing_conversation'
+export type Intent = 'buying' | 'selling' | 'renting' | 'investing' | null
+export type FinancingStatus = 'pre-approved' | 'seeking-financing' | 'cash' | null
+export type SentimentLabel = 'High Intent' | 'Just Browsing' | 'Frustrated' | null
+
+export interface PersonaExtraction {
+  email_type: EmailType
+  lead_name: string | null
+  lead_phone: string | null
+  property_interest: string | null
+  intent: Intent
+  budget: string | null
+  urgency: string | null
+  financing_status: FinancingStatus
+  neighborhoods: string[]
+  specific_needs: string[]
+  facts: string[]
+  suggested_tips: string[]
+  sentiment_label: SentimentLabel
+  strategy_tip: string | null
+}
+
+export interface EmailContext {
+  from: string
+  subject: string
+  body: string
+  existingMemory?: Partial<PersonaExtraction>
+  existingLeadName?: string
+}
+
+// ─── Gemini client ────────────────────────────────────────────────────────────
+
+function getGemini() {
+  const key = process.env.GEMINI_API_KEY
+  if (!key) throw new Error('GEMINI_API_KEY is not configured')
+  return new GoogleGenerativeAI(key).getGenerativeModel({
+    model: 'gemini-2.5-flash',
+    systemInstruction: SYSTEM_PROMPT,
+  })
+}
+
+// ─── System Prompt ────────────────────────────────────────────────────────────
+
+const SYSTEM_PROMPT = `You are a Real Estate CRM Intelligence Engine specializing in the Springfield, MO market.
+You analyze inbound emails sent to a real estate agent and return structured JSON profiles.
+
+SPRINGFIELD, MO MARKET CONTEXT:
+- Key neighborhoods: Rountree, Galloway Village, Phelps Grove, Grant Beach, Midtown, Brentwood,
+  Meador Park, C-Street Corridor, Republic Road Corridor, South Campbell, East Battlefield,
+  OTC area, MSU campus area, Sunshine/National
+- School districts: Springfield Public Schools (SPS), Willard, Republic, Nixa, Ozark,
+  Kickapoo, Glendale, Hillcrest, Central
+- Major employers: CoxHealth, Mercy Hospital, Missouri State University (MSU),
+  Ozarks Technical Community College (OTC), Bass Pro / Big Cedar, O'Reilly Auto Parts HQ, Great Southern Bancorp
+- Desirable features: fenced yard, walk-out basement, shop/barn, 3-car garage,
+  main-floor master, finished basement, storm shelter
+
+CLASSIFICATION RULES:
+- "new_lead": Email looks like a contact form or IDX inquiry (has Name/Phone/Email fields,
+  subject says "New Lead" / "Inquiry" / "Contact Request", body is highly structured)
+- "ongoing_conversation": Natural-language email from someone already in conversation with the agent
+
+OUTPUT: Return ONLY a valid JSON object — no markdown, no explanation.`
+
+// ─── Output Schema ────────────────────────────────────────────────────────────
+
+const OUTPUT_SCHEMA = `{
+  "email_type": "new_lead | ongoing_conversation",
+  "lead_name": "full name extracted from email or null",
+  "lead_phone": "phone number with country code or null",
+  "property_interest": "specific address or area of interest or null",
+  "intent": "buying | selling | renting | investing | null",
+  "budget": "price range or maximum budget or null",
+  "urgency": "timeline phrase e.g. 'needs to move by August' or null",
+  "financing_status": "pre-approved | seeking-financing | cash | null",
+  "neighborhoods": ["Springfield MO neighborhood names mentioned"],
+  "specific_needs": ["must-have property features"],
+  "facts": ["key facts: family size, pets, employer, kids ages, motivations"],
+  "suggested_tips": ["2-3 specific talking points for the agent"],
+  "sentiment_label": "High Intent | Just Browsing | Frustrated | null",
+  "strategy_tip": "ONE hyper-specific next action for the agent right now or null"
+}`
+
+// ─── Parser ───────────────────────────────────────────────────────────────────
+
+function parseJson(raw: string): PersonaExtraction {
+  const cleaned = raw
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim()
+
+  const p = JSON.parse(cleaned)
+
+  return {
+    email_type: p.email_type === 'new_lead' ? 'new_lead' : 'ongoing_conversation',
+    lead_name: p.lead_name ?? null,
+    lead_phone: p.lead_phone ?? null,
+    property_interest: p.property_interest ?? null,
+    intent: p.intent ?? null,
+    budget: p.budget ?? null,
+    urgency: p.urgency ?? null,
+    financing_status: p.financing_status ?? null,
+    neighborhoods: Array.isArray(p.neighborhoods) ? p.neighborhoods : [],
+    specific_needs: Array.isArray(p.specific_needs) ? p.specific_needs : [],
+    facts: Array.isArray(p.facts) ? p.facts : [],
+    suggested_tips: Array.isArray(p.suggested_tips) ? p.suggested_tips : [],
+    sentiment_label: p.sentiment_label ?? null,
+    strategy_tip: p.strategy_tip ?? null,
+  }
+}
+
+// ─── Main Extraction Function ─────────────────────────────────────────────────
+
+/**
+ * Classifies an email and extracts structured real estate intelligence.
+ * For ongoing conversations, pass `existingMemory` so the AI only adds new info.
+ */
+export async function analyzeEmail(ctx: EmailContext): Promise<PersonaExtraction> {
+  const model = getGemini()
+
+  const existingContext = ctx.existingMemory
+    ? `\nALREADY KNOWN ABOUT THIS LEAD (do not repeat, only add NEW info):
+${JSON.stringify(
+  {
+    budget: ctx.existingMemory.budget,
+    neighborhoods: ctx.existingMemory.neighborhoods,
+    specific_needs: ctx.existingMemory.specific_needs,
+    facts: ctx.existingMemory.facts,
+    financing_status: ctx.existingMemory.financing_status,
+  },
+  null,
+  2
+)}`
+    : ''
+
+  const prompt = `Analyze this real estate email and extract structured intelligence.
+
+FROM: ${ctx.from}
+SUBJECT: ${ctx.subject}
+BODY:
+${ctx.body.slice(0, 4000)}
+${existingContext}
+
+Return ONLY a valid JSON object matching this exact schema:
+${OUTPUT_SCHEMA}`
+
+  const result = await model.generateContent(prompt)
+  return parseJson(result.response.text().trim())
+}
+
+// ─── Memory Merger ────────────────────────────────────────────────────────────
+
+/**
+ * Merges a new PersonaExtraction into an existing context_memory JSONB object.
+ * Existing values are preserved; new info is appended or overwritten only when richer.
+ */
+export function mergeIntoMemory(
+  existing: Record<string, unknown>,
+  extracted: PersonaExtraction
+): Record<string, unknown> {
+  function mergeArr(a: unknown, b: unknown): string[] {
+    const base = Array.isArray(a) ? (a as string[]) : []
+    const next = Array.isArray(b) ? (b as string[]) : []
+    return [...new Set([...base, ...next])].slice(0, 20)
+  }
+
+  return {
+    facts: mergeArr(existing.facts, extracted.facts),
+    budget: extracted.budget || existing.budget || null,
+    neighborhoods: mergeArr(existing.neighborhoods, extracted.neighborhoods),
+    specific_needs: mergeArr(existing.specific_needs, extracted.specific_needs),
+    suggested_tips: extracted.suggested_tips.length
+      ? extracted.suggested_tips
+      : (existing.suggested_tips || []),
+    transcript_highlights: existing.transcript_highlights || [],
+    sentiment_label: extracted.sentiment_label || existing.sentiment_label || null,
+    strategy_tip: extracted.strategy_tip || existing.strategy_tip || null,
+    // Real-estate-specific extras stored for UI consumption
+    property_interest: extracted.property_interest || existing.property_interest || null,
+    intent: extracted.intent || existing.intent || null,
+    urgency: extracted.urgency || existing.urgency || null,
+    financing_status: extracted.financing_status || existing.financing_status || null,
+  }
+}

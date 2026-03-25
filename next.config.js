@@ -7,6 +7,9 @@ const withPWA = require('next-pwa')({
 })
 
 const nextConfig = {
+  experimental: {
+    instrumentationHook: true,
+  },
   images: {
     remotePatterns: [
       {
