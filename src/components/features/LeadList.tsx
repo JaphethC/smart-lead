@@ -57,7 +57,7 @@ export default function LeadList({ selectedId, onSelect }: LeadListProps) {
         {loading ? (
           <div className="text-slate-500 text-sm text-center py-8">Loading leads…</div>
         ) : leads.length === 0 ? (
-          <div className="text-slate-500 text-sm text-center py-8">No leads yet</div>
+          <div className="text-slate-500 text-sm text-center py-8">No leads found. Try refreshing.</div>
         ) : (
           leads.map((lead) => {
             const isActive = lead.id === selectedId
