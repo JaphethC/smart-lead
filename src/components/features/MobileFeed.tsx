@@ -432,7 +432,7 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
                           How calls arrive
                         </p>
                         <p className="font-label text-[11px] text-blue-200/80">
-                          Both you and {lead.name} will receive a call from <span className="font-mono font-semibold text-blue-100">{formatPhoneNumber(settings.twilio_phone_number)}</span>
+                          Both you and {lead.name} will receive a call from <span className="font-semibold text-blue-100">{formatPhoneNumber(settings.twilio_phone_number)}</span>
                         </p>
                       </div>
                     </div>
