@@ -113,6 +113,7 @@ export interface AppSettings {
   agent_phone: string
   critical_alerts_enabled: boolean
   critical_window_minutes: number
+  twilio_phone_number?: string
 }
 
 export function useSettings() {
@@ -120,6 +121,7 @@ export function useSettings() {
     agent_phone: '',
     critical_alerts_enabled: true,
     critical_window_minutes: 5,
+    twilio_phone_number: '',
   })
 
   useEffect(() => {

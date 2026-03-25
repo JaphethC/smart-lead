@@ -21,6 +21,7 @@ export async function GET() {
       agent_phone: agentPhone || process.env.AGENT_PHONE_NUMBER || '',
       critical_alerts_enabled: criticalEnabled !== 'false',
       critical_window_minutes: criticalWindowMins ? parseInt(criticalWindowMins, 10) : 5,
+      twilio_phone_number: process.env.TWILIO_PHONE_NUMBER || '',
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'DB error'

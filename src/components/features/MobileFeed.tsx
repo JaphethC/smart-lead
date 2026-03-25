@@ -27,6 +27,7 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
 }) {
   const { memory } = useLeadMemory(lead.id)
   const agentPhone = useAgentPhone()
+  const settings = useSettings()
   const [callLoading, setCallLoading] = useState(false)
   const [emailLoading, setEmailLoading] = useState(false)
   const [contactMethod, setContactMethod] = useState('in-person')
@@ -412,6 +413,24 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
                     <span className="material-symbols-outlined text-lg">close</span>
                   </button>
                 </div>
+
+                {/* Twilio Phone Notice */}
+                {settings.twilio_phone_number && (
+                  <div className="px-5 pt-4 pb-0">
+                    <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-3 flex items-start gap-3">
+                      <span className="material-symbols-outlined text-blue-400 text-lg shrink-0 mt-0.5">info</span>
+                      <div className="flex-1">
+                        <p className="font-label text-[11px] uppercase tracking-widest text-blue-300 mb-0.5">
+                          How calls arrive
+                        </p>
+                        <p className="font-label text-[11px] text-blue-200/80">
+                          Both you and {lead.name} will receive a call from <span className="font-mono font-semibold text-blue-100">{settings.twilio_phone_number}</span>
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 <div className="px-5 py-4 space-y-4">
                   <div>
                     <label className="font-label text-[10px] uppercase tracking-widest text-slate-400 block mb-1.5">Lead&apos;s Phone Number</label>
