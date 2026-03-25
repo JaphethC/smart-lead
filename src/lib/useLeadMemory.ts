@@ -100,3 +100,28 @@ export function useAgentPhone() {
 
   return agentPhone
 }
+
+export interface AppSettings {
+  agent_phone: string
+  critical_alerts_enabled: boolean
+  critical_window_minutes: number
+}
+
+export function useSettings() {
+  const [settings, setSettings] = useState<AppSettings>({
+    agent_phone: '',
+    critical_alerts_enabled: true,
+    critical_window_minutes: 5,
+  })
+
+  useEffect(() => {
+    fetch('/api/settings')
+      .then((r) => r.json())
+      .then((d) => {
+        if (!d.error) setSettings(d as AppSettings)
+      })
+      .catch(() => {})
+  }, [])
+
+  return settings
+}

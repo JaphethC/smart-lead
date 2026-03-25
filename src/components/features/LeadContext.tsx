@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { Lead } from '@/lib/leads'
-import { useLeadMemory, useAgentPhone } from '@/lib/useLeadMemory'
+import { useLeadMemory, useAgentPhone, useSettings } from '@/lib/useLeadMemory'
 
 interface LeadContextProps {
   lead: Lead
@@ -113,10 +113,13 @@ export default function LeadContext({ lead }: LeadContextProps) {
       ? `Follow up on: ${lead.note.slice(0, 60)}…`
       : `Send Off-Market dossier for ${lead.viewingProperty || 'new listing'}.`
 
+  const settings = useSettings()
+  const windowMs = (settings.critical_window_minutes ?? 5) * 60 * 1000
+
   const isNewUncontacted = !lead.lastContactedAt && lead.contactCount === 0
   const createdMsAgo = lead.createdAt ? Date.now() - new Date(lead.createdAt).getTime() : Infinity
-  const isWithin5Min = createdMsAgo < 5 * 60 * 1000
-  const isCritical = isNewUncontacted && createdMsAgo > 5 * 60 * 1000 && createdMsAgo < 24 * 60 * 60 * 1000
+  const isWithin5Min = createdMsAgo < windowMs
+  const isCritical = settings.critical_alerts_enabled && isNewUncontacted && createdMsAgo > windowMs && createdMsAgo < 24 * 60 * 60 * 1000
 
   return (
     <section className="hidden md:flex flex-1 bg-background flex-col overflow-hidden relative">
@@ -217,7 +220,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
         <div className="mx-6 mt-4 p-4 rounded-xl border border-red-500/40 bg-red-950/40 flex items-start gap-3 animate-pulse">
           <span className="material-symbols-outlined text-red-400 shrink-0" style={{ fontVariationSettings: "'FILL' 1" }}>alarm</span>
           <div className="flex-1">
-            <p className="font-label text-xs text-red-400 uppercase tracking-widest font-bold">5-Minute Window Expired</p>
+            <p className="font-label text-xs text-red-400 uppercase tracking-widest font-bold">{settings.critical_window_minutes}-Minute Window Expired</p>
             <p className="text-sm text-red-300 mt-0.5">
               78% of leads go to the first responder. Time elapsed: <span className="font-bold font-mono">
                 <ElapsedTimer createdAt={lead.createdAt} />

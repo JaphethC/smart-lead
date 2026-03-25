@@ -8,6 +8,8 @@ interface SettingsDialogProps {
 
 export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const [phone, setPhone] = useState('')
+  const [criticalEnabled, setCriticalEnabled] = useState(true)
+  const [criticalWindowMins, setCriticalWindowMins] = useState(5)
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -16,7 +18,11 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
     if (!open) return
     fetch('/api/settings')
       .then((r) => r.json())
-      .then((d) => setPhone(d.agent_phone || ''))
+      .then((d) => {
+        setPhone(d.agent_phone || '')
+        setCriticalEnabled(d.critical_alerts_enabled !== false)
+        setCriticalWindowMins(d.critical_window_minutes ?? 5)
+      })
       .catch(() => {})
     setTimeout(() => inputRef.current?.focus(), 80)
   }, [open])
@@ -28,7 +34,11 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
       const res = await fetch('/api/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ agent_phone: phone }),
+        body: JSON.stringify({
+          agent_phone: phone,
+          critical_alerts_enabled: criticalEnabled,
+          critical_window_minutes: criticalWindowMins,
+        }),
       })
       if (res.ok) {
         setStatus('saved')
@@ -46,13 +56,8 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-        onClick={onClose}
-      />
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
 
-      {/* Panel */}
       <div className="relative z-10 w-full max-w-md mx-4 bg-surface border border-outline-variant/20 rounded-2xl shadow-2xl overflow-hidden">
         {/* Header */}
         <div className="px-6 pt-6 pb-4 border-b border-outline-variant/10">
@@ -66,23 +71,19 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                 </p>
               </div>
             </div>
-            <button
-              onClick={onClose}
-              className="text-slate-500 hover:text-on-surface p-1 rounded-lg transition-colors"
-            >
+            <button onClick={onClose} className="text-slate-500 hover:text-on-surface p-1 rounded-lg transition-colors">
               <span className="material-symbols-outlined">close</span>
             </button>
           </div>
         </div>
 
         {/* Body */}
-        <div className="p-6 space-y-6">
+        <div className="p-6 space-y-6 max-h-[70vh] overflow-y-auto">
+
           {/* Agent Phone */}
           <div className="space-y-2">
             <label className="font-label text-xs uppercase tracking-[0.18em] text-primary flex items-center gap-2">
-              <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
-                add_call
-              </span>
+              <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>add_call</span>
               Active Agent Phone
             </label>
             <p className="text-xs text-slate-500 leading-relaxed">
@@ -103,12 +104,88 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
                 smartphone
               </span>
             </div>
-            <p className="text-[10px] text-slate-600 font-label">
-              Format: +1XXXXXXXXXX — include country code
-            </p>
+            <p className="text-[10px] text-slate-600 font-label">Format: +1XXXXXXXXXX — include country code</p>
           </div>
 
-          {/* Info box */}
+          {/* Divider */}
+          <div className="border-t border-outline-variant/10" />
+
+          {/* Speed to Lead Settings */}
+          <div className="space-y-4">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-red-400 text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>alarm</span>
+              <h3 className="font-label text-xs uppercase tracking-[0.18em] text-red-400">Speed-to-Lead Alerts</h3>
+            </div>
+
+            {/* Toggle */}
+            <div className="flex items-center justify-between p-4 rounded-xl bg-surface-container-highest border border-outline-variant/10">
+              <div>
+                <p className="text-sm font-semibold text-on-surface">Critical Alert Mode</p>
+                <p className="text-xs text-slate-500 mt-0.5">Flash new uncontacted leads with a CRITICAL warning</p>
+              </div>
+              <button
+                onClick={() => setCriticalEnabled(!criticalEnabled)}
+                className={`relative w-12 h-6 rounded-full transition-colors duration-200 focus:outline-none ${
+                  criticalEnabled ? 'bg-red-500' : 'bg-slate-700'
+                }`}
+                role="switch"
+                aria-checked={criticalEnabled}
+              >
+                <span
+                  className={`absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform duration-200 ${
+                    criticalEnabled ? 'translate-x-6' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* Window input */}
+            <div className={`space-y-2 transition-opacity duration-200 ${!criticalEnabled ? 'opacity-40 pointer-events-none' : ''}`}>
+              <label className="font-label text-xs uppercase tracking-[0.18em] text-slate-400 flex items-center gap-2">
+                <span className="material-symbols-outlined text-sm">timer</span>
+                Response Window
+              </label>
+              <p className="text-xs text-slate-500">
+                A lead is marked CRITICAL if not contacted within this many minutes.
+              </p>
+              <div className="flex items-center gap-3">
+                <input
+                  type="number"
+                  min={1}
+                  max={120}
+                  value={criticalWindowMins}
+                  onChange={(e) => setCriticalWindowMins(Math.max(1, Math.min(120, parseInt(e.target.value) || 5)))}
+                  className="w-24 bg-surface-container-highest border border-outline-variant/20 rounded-xl px-4 py-3 text-on-surface font-label text-sm text-center focus:outline-none focus:border-red-500/50 focus:ring-1 focus:ring-red-500/30 transition-all"
+                />
+                <span className="text-sm text-slate-400 font-label">minutes</span>
+                <div className="flex gap-2 ml-auto">
+                  {[5, 10, 15, 30].map((preset) => (
+                    <button
+                      key={preset}
+                      onClick={() => setCriticalWindowMins(preset)}
+                      className={`px-3 py-1.5 rounded-lg font-label text-xs transition-colors ${
+                        criticalWindowMins === preset
+                          ? 'bg-red-500/20 text-red-300 border border-red-500/30'
+                          : 'bg-surface-container text-slate-500 hover:text-slate-300'
+                      }`}
+                    >
+                      {preset}m
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Visual indicator */}
+              <div className="bg-red-950/30 border border-red-500/20 rounded-lg p-3 flex items-center gap-2">
+                <span className="material-symbols-outlined text-red-400 text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>info</span>
+                <p className="text-xs text-red-300/80">
+                  Industry standard is <strong className="text-red-300">5 minutes</strong> — 78% of leads go to the first responder.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Call Bridge info */}
           <div className="bg-primary/5 border border-primary/10 rounded-xl p-4 space-y-2">
             <p className="font-label text-[10px] text-primary uppercase tracking-widest">How the Call Bridge Works</p>
             <ol className="space-y-1.5 text-xs text-slate-400 list-decimal list-inside">
@@ -122,7 +199,7 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
         </div>
 
         {/* Footer */}
-        <div className="px-6 pb-6 flex gap-3">
+        <div className="px-6 pb-6 flex gap-3 border-t border-outline-variant/10 pt-4">
           <button
             onClick={onClose}
             className="flex-1 py-3 rounded-xl font-headline font-bold text-sm bg-surface-container-highest text-slate-400 hover:text-on-surface transition-colors"
@@ -131,7 +208,7 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           </button>
           <button
             onClick={handleSave}
-            disabled={saving || !phone.trim()}
+            disabled={saving}
             className="flex-1 py-3 rounded-xl font-headline font-bold text-sm active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center gap-2"
             style={{ background: 'linear-gradient(135deg, #10b981, #4edea3)', color: '#003824' }}
           >

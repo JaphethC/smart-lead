@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import { Lead } from '@/lib/leads'
+import { useSettings } from '@/lib/useLeadMemory'
 
 interface LeadListProps {
   selectedId: string
@@ -10,6 +11,7 @@ interface LeadListProps {
 export default function LeadList({ selectedId, onSelect }: LeadListProps) {
   const [leads, setLeads] = useState<Lead[]>([])
   const [loading, setLoading] = useState(true)
+  const settings = useSettings()
 
   useEffect(() => {
     const fetchLeads = () => {
@@ -37,9 +39,11 @@ export default function LeadList({ selectedId, onSelect }: LeadListProps) {
 
   const renderLead = (lead: Lead) => {
     const isActive = lead.id === selectedId
+    const windowMs = (settings.critical_window_minutes ?? 5) * 60 * 1000
     const createdMsAgo = lead.createdAt ? Date.now() - new Date(lead.createdAt).getTime() : Infinity
-    const isCritical = !lead.lastContactedAt && lead.contactCount === 0
-      && createdMsAgo > 5 * 60 * 1000
+    const isCritical = settings.critical_alerts_enabled
+      && !lead.lastContactedAt && lead.contactCount === 0
+      && createdMsAgo > windowMs
       && createdMsAgo < 24 * 60 * 60 * 1000
 
     return (
@@ -78,7 +82,7 @@ export default function LeadList({ selectedId, onSelect }: LeadListProps) {
                 {lead.name}
               </h4>
               <p className="text-[10px] text-slate-500">
-                {isCritical ? '⚠ Call now — 5 min window' : lead.isStale ? '⏰ Needs follow-up' : lead.type}
+                {isCritical ? `⚠ Call now — ${settings.critical_window_minutes}m window` : lead.isStale ? '⏰ Needs follow-up' : lead.type}
               </p>
             </div>
           </div>

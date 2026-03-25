@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect, useCallback } from 'react'
 import { Lead } from '@/lib/leads'
+import { useSettings } from '@/lib/useLeadMemory'
 
 interface CriticalLead {
   id: string
@@ -98,6 +99,8 @@ export default function ActivityFeed() {
   const [criticalLeads, setCriticalLeads] = useState<CriticalLead[]>([])
   const [riskData, setRiskData] = useState<{ commissionAtRisk: number; atRiskCount: number } | null>(null)
   const [staleLeads, setStaleLeads] = useState<Lead[]>([])
+  const [windowMinutes, setWindowMinutes] = useState(5)
+  const [criticalEnabled, setCriticalEnabled] = useState(true)
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -115,6 +118,8 @@ export default function ActivityFeed() {
       if (!risk.error) {
         setRiskData(risk)
         setCriticalLeads(risk.criticalLeads || [])
+        setWindowMinutes(risk.windowMinutes ?? 5)
+        setCriticalEnabled(risk.criticalEnabled !== false)
       }
       setStaleLeads(leads.filter((l) => l.isStale))
     } catch {}
@@ -218,12 +223,12 @@ export default function ActivityFeed() {
         </div>
       )}
 
-      {/* 5-Minute Window — Critical Leads */}
-      {criticalLeads.length > 0 && (
+      {/* Speed-to-Lead — Critical Leads */}
+      {criticalEnabled && criticalLeads.length > 0 && (
         <div className="space-y-3">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
-            <h3 className="font-label text-xs uppercase tracking-[0.2em] text-red-400">5-Minute Window Expired</h3>
+            <h3 className="font-label text-xs uppercase tracking-[0.2em] text-red-400">{windowMinutes}-Minute Window Expired</h3>
           </div>
 
           {criticalLeads.map((cl) => (
