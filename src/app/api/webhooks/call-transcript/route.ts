@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { queryOne, query } from '@/lib/db'
-import { extractMemoryFromTranscript, type ExtractedMemory } from '@/lib/gemini'
+import { analyzeCallTranscript } from '@/lib/personaEngine'
 
 export async function POST(req: NextRequest) {
   try {
@@ -41,14 +41,15 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ received: true, matched: false })
     }
 
-    const existing = (lead.context_memory as Partial<ExtractedMemory>) || {}
-    const extracted = await extractMemoryFromTranscript(transcriptText, lead.name, existing)
+    const existingMemory = (lead.context_memory as Record<string, unknown>) || {}
+    const extracted = await analyzeCallTranscript(transcriptText, lead.name, existingMemory)
 
     const hasNewInfo =
-      extracted.facts.length > 0 ||
-      extracted.specific_needs.length > 0 ||
-      extracted.neighborhoods.length > 0 ||
-      extracted.suggested_tips.length > 0 ||
+      (extracted.facts?.length ?? 0) > 0 ||
+      (extracted.specific_needs?.length ?? 0) > 0 ||
+      (extracted.neighborhoods?.length ?? 0) > 0 ||
+      (extracted.suggested_tips?.length ?? 0) > 0 ||
+      (extracted.implicit_signals?.length ?? 0) > 0 ||
       extracted.budget ||
       extracted.sentiment_label ||
       extracted.strategy_tip
@@ -57,19 +58,31 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ received: true, no_new_info: true })
     }
 
+    function mergeArr(a: unknown, b: unknown): string[] {
+      const base = Array.isArray(a) ? (a as string[]) : []
+      const next = Array.isArray(b) ? (b as string[]) : []
+      return Array.from(new Set([...base, ...next])).slice(0, 20)
+    }
+
     const merged = {
-      facts: mergeArrays(existing.facts, extracted.facts),
-      budget: extracted.budget || existing.budget || null,
-      neighborhoods: mergeArrays(existing.neighborhoods, extracted.neighborhoods),
-      specific_needs: mergeArrays(existing.specific_needs, extracted.specific_needs),
-      suggested_tips: extracted.suggested_tips.length
+      ...existingMemory,
+      facts: mergeArr(existingMemory.facts, extracted.facts),
+      budget: extracted.budget || existingMemory.budget || null,
+      intent: extracted.intent || existingMemory.intent || null,
+      urgency: extracted.urgency || existingMemory.urgency || null,
+      financing_status: extracted.financing_status || existingMemory.financing_status || null,
+      neighborhoods: mergeArr(existingMemory.neighborhoods, extracted.neighborhoods),
+      specific_needs: mergeArr(existingMemory.specific_needs, extracted.specific_needs),
+      memory_nuggets: mergeArr(existingMemory.memory_nuggets, extracted.memory_nuggets),
+      suggested_tips: extracted.suggested_tips?.length
         ? extracted.suggested_tips
-        : (existing.suggested_tips || []),
-      transcript_highlights: mergeArrays(existing.transcript_highlights, [
+        : (existingMemory.suggested_tips || []),
+      transcript_highlights: mergeArr(existingMemory.transcript_highlights, [
         transcriptText.slice(0, 250),
       ]),
-      sentiment_label: extracted.sentiment_label || existing.sentiment_label || null,
-      strategy_tip: extracted.strategy_tip || existing.strategy_tip || null,
+      sentiment_label: extracted.sentiment_label || existingMemory.sentiment_label || null,
+      strategy_tip: extracted.strategy_tip || existingMemory.strategy_tip || null,
+      implicit_signals: mergeArr(existingMemory.implicit_signals, extracted.implicit_signals),
     }
 
     await query(
@@ -83,10 +96,4 @@ export async function POST(req: NextRequest) {
     console.error('[call-transcript webhook]', msg)
     return NextResponse.json({ error: msg }, { status: 500 })
   }
-}
-
-function mergeArrays(existing: unknown, incoming: unknown): string[] {
-  const base = Array.isArray(existing) ? (existing as string[]) : []
-  const next = Array.isArray(incoming) ? (incoming as string[]) : []
-  return [...new Set([...base, ...next])].slice(0, 20)
 }

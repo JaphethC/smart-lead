@@ -324,3 +324,122 @@ ${NOTE_SCHEMA}`
     return empty
   }
 }
+
+// ─── Call Transcript Analysis ─────────────────────────────────────────────────
+
+const CALL_SYSTEM_PROMPT = `You are a Real Estate CRM Intelligence Engine specializing in the Springfield, MO market.
+You analyze call transcripts between a Real Estate Agent and a Lead to extract actionable intelligence.
+
+CRITICAL: Detect both EXPLICIT statements AND IMPLICIT signals:
+- Price Sensitivity: Hesitation after price is mentioned, "let me think about it", long pauses, qualifiers like "that might be a stretch"
+- Urgency Signals: Lease endings, job changes, life events, family changes, school enrollment deadlines
+- Motivation Cues: Why they're moving, emotional triggers, lifestyle drivers
+- Objections: Concerns raised (location, price, size, commute, school district)
+- Enthusiasm: What excited them — specific features, neighborhoods, price points they reacted positively to
+
+The transcript may have explicit speaker labels (Agent: / Lead:) or be flat unlabeled text.
+If unlabeled, use context to infer who is speaking.
+
+OUTPUT: Return ONLY valid JSON — no markdown, no explanation.`
+
+const CALL_SCHEMA = `{
+  "intent": "buying | selling | renting | investing | null",
+  "budget": "price range or maximum price discussed or null",
+  "urgency": "timeline phrase or urgency signal detected or null",
+  "financing_status": "pre-approved | seeking-financing | cash | null",
+  "neighborhoods": ["Springfield MO neighborhoods mentioned or discussed"],
+  "specific_needs": ["must-have property features mentioned on the call"],
+  "facts": ["key facts: family size, pets, employer, life events, move motivation"],
+  "memory_nuggets": ["personal details for rapport: names, hobbies, job, life stage"],
+  "suggested_tips": ["2-3 specific follow-up actions based on what was discussed"],
+  "sentiment_label": "High Intent | Just Browsing | Frustrated | null",
+  "strategy_tip": "ONE hyper-specific immediate next action the agent should take now",
+  "implicit_signals": ["detected implicit cues: e.g. 'Price Sensitivity: hesitated when $450k was mentioned', 'Urgency: lease ends in 60 days', 'Excitement: lit up discussing Rountree area']"
+}`
+
+export interface CallTranscriptExtraction extends Partial<PersonaExtraction> {
+  implicit_signals: string[]
+}
+
+/**
+ * Analyzes a call transcript (with or without speaker diarization) and extracts
+ * full lead intelligence including implicit behavioral signals.
+ */
+export async function analyzeCallTranscript(
+  transcript: string,
+  leadName: string,
+  existingMemory?: Record<string, unknown>
+): Promise<CallTranscriptExtraction> {
+  const empty: CallTranscriptExtraction = {
+    facts: [],
+    neighborhoods: [],
+    specific_needs: [],
+    memory_nuggets: [],
+    suggested_tips: [],
+    strategy_tip: null,
+    intent: null,
+    budget: null,
+    urgency: null,
+    financing_status: null,
+    sentiment_label: null,
+    implicit_signals: [],
+  }
+
+  try {
+    const existingContext = existingMemory
+      ? `\n\nALREADY KNOWN ABOUT THIS LEAD (do not repeat, only extract NEW info from the call):\n${JSON.stringify(
+          {
+            budget: existingMemory.budget,
+            intent: existingMemory.intent,
+            urgency: existingMemory.urgency,
+            neighborhoods: existingMemory.neighborhoods,
+            facts: existingMemory.facts,
+            specific_needs: existingMemory.specific_needs,
+          },
+          null,
+          2
+        )}`
+      : ''
+
+    const prompt = `Analyze this call transcript between a Real Estate Agent and the Lead named "${leadName}".
+
+Extract ALL intelligence — pay special attention to IMPLICIT signals like price sensitivity, hesitation, urgency, and enthusiasm.
+
+TRANSCRIPT:
+${transcript.slice(0, 6000)}
+${existingContext}
+
+Return ONLY a valid JSON object matching this schema (no markdown, no explanation):
+${CALL_SCHEMA}`
+
+    const result = await callOpenRouter(CALL_SYSTEM_PROMPT, prompt)
+    const cleaned = result
+      .trim()
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/```\s*$/i, '')
+      .trim()
+
+    const p = JSON.parse(cleaned)
+    return {
+      intent: p.intent ?? null,
+      budget: p.budget ?? null,
+      urgency: p.urgency ?? null,
+      financing_status: p.financing_status ?? null,
+      neighborhoods: Array.isArray(p.neighborhoods) ? p.neighborhoods : [],
+      specific_needs: Array.isArray(p.specific_needs) ? p.specific_needs : [],
+      facts: Array.isArray(p.facts) ? p.facts : [],
+      memory_nuggets: Array.isArray(p.memory_nuggets) ? p.memory_nuggets : [],
+      suggested_tips: Array.isArray(p.suggested_tips) ? p.suggested_tips : [],
+      sentiment_label: p.sentiment_label ?? null,
+      strategy_tip: p.strategy_tip ?? null,
+      implicit_signals: Array.isArray(p.implicit_signals) ? p.implicit_signals : [],
+    }
+  } catch (err) {
+    console.warn(
+      '[PersonaEngine] Failed to analyze call transcript:',
+      err instanceof Error ? err.message : 'unknown error'
+    )
+    return empty
+  }
+}

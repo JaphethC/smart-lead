@@ -1,7 +1,7 @@
 # War Room | Realtor Co-Pilot
 
 ## Overview
-A Next.js 14 PWA ("War Room") — a bespoke real estate intelligence dashboard for lead agents in Springfield, MO. Powered by a "Cognitive Core" using Gemini AI that extracts structured intelligence from inbound emails (IMAP listener + SendGrid webhooks) and live call transcripts (Twilio Conference), displaying everything in real time via SSE.
+A Next.js 14 PWA ("War Room") — a bespoke real estate intelligence dashboard for lead agents in Springfield, MO. Powered by a "Cognitive Core" using OpenRouter AI (google/gemini-2.5-flash) that extracts structured intelligence from inbound emails (IMAP listener) and live call transcripts (Twilio voice bridge), displaying everything in real time via SSE.
 
 ## Architecture
 
@@ -10,11 +10,19 @@ A Next.js 14 PWA ("War Room") — a bespoke real estate intelligence dashboard f
 - **Styling**: Tailwind CSS v3 with custom design tokens
 - **PWA**: next-pwa (service worker, manifest)
 - **Database**: PostgreSQL (Replit-managed), via `pg` pool
-- **AI**: Google Gemini (`gemini-2.5-flash`) — email + transcript intelligence
-- **Calls**: Twilio Conference bridge with recording + transcription callback
-- **Email (outbound)**: SendGrid
+- **AI**: OpenRouter (`google/gemini-2.5-flash`) — email + transcript + note intelligence
+- **Calls**: Twilio voice bridge (agent-first) with dual-channel recording + transcription callback
+- **Email (outbound)**: Gmail SMTP via nodemailer (`GMAIL_USER` + `GMAIL_APP_PASSWORD`)
 - **Email (inbound)**: IMAP via `imapflow` + `mailparser`
 - **Language**: TypeScript
+
+### Voice Bridge Flow
+1. App calls agent phone first with a webhook URL pointing to `/api/voice/bridge-lead`
+2. Agent answers → Twilio hits bridge webhook → returns `<Dial>` TwiML connecting agent to lead
+3. Conversation recorded in dual-channel (channel 0 = agent, channel 1 = lead)
+4. On completion: transcription callback hits `/api/voice/transcription-callback`
+5. AI (`analyzeCallTranscript`) extracts intelligence + implicit signals → updates `context_memory`
+6. SSE stream pushes `memory_update` event to desktop UI within 3 seconds
 
 ### Project Structure
 ```
@@ -24,131 +32,113 @@ src/
     page.tsx                      — Main War Room dashboard
     globals.css                   — Design tokens, glass-card, terminal-glow
     api/
-      call/route.ts               — Twilio Conference call bridge (dynamic agentPhone)
-      email/route.ts              — SendGrid outbound email API
-      settings/route.ts           — Agent phone GET/PUT (stored in settings DB table)
+      call/route.ts               — POST: initiates call via voiceService.initiateCallBridge()
+      email/route.ts              — Gmail SMTP outbound email (nodemailer)
+      settings/route.ts           — Agent phone GET/PUT (settings DB table)
       leads/
         route.ts                  — GET all leads
         [id]/route.ts             — GET single lead
         [id]/memory/route.ts      — GET/PATCH lead context_memory JSONB
         [id]/stream/route.ts      — SSE stream: pushes memory_update every 3s
+        [id]/contact/route.ts     — POST: log contact attempt
+      voice/
+        bridge-lead/route.ts      — TwiML webhook: <Dial> TwiML (agent → lead bridge)
+        transcription-callback/   — Twilio transcript + recording callbacks → AI enrichment
       webhooks/
-        email/route.ts            — SendGrid inbound email → Gemini extraction
-        call-transcript/route.ts  — Twilio transcription callback → Gemini extraction
+        call-transcript/route.ts  — Legacy Twilio transcription callback (uses analyzeCallTranscript)
         call-status/route.ts      — Twilio call-status callback (logging)
       demo/
-        inject/route.ts           — Demo: simulate email/call text → Gemini → DB
+        inject/route.ts           — Demo: simulate email/call text → AI → DB
     inventory/page.tsx            — Property inventory page
     client-logs/page.tsx          — Interaction history page
     market-pulse/page.tsx         — Market intelligence page
-    call-bridge/page.tsx          — Mobile call bridge page
+    call-bridge/page.tsx          — Mobile call bridge page (live leads from API)
+  services/
+    voiceService.ts               — Call bridge abstraction: initiateCallBridge, resolveAgentPhone, getTwilioClient
   components/
     layout/
       Sidebar.tsx                 — Desktop left nav (lg only)
       BottomNav.tsx               — Mobile bottom nav (hidden lg)
       TopBar.tsx                  — Sticky header with Settings gear icon
       MobileTopBar.tsx            — Mobile top bar
+      SettingsModal.tsx           — Modal: agent phone, email prefs
     features/
-      ActivityFeed.tsx            — Center feed
-      IntelligencePanel.tsx       — Right panel: AI memory display
-      LeadList.tsx                — Left pane lead list
-      LeadContext.tsx             — Center pane: Overview + Actions tabs
-      SettingsDialog.tsx          — Agent phone settings modal (judges enter their number)
-      MobileFeed.tsx              — Mobile card feed + slide-up drawer
-      LiveTranscriptBar.tsx       — Collapsed transcript bar (mobile)
+      LeadContext.tsx             — Desktop: full lead detail, memory, notes, email, call
+      LeadList.tsx                — Desktop lead list with filters
+      MobileLeadCard.tsx          — Mobile lead card
+      SpeedToLeadPulse.tsx        — Speed-to-Lead alert widget
+      CommissionRisk.tsx          — Commission at risk widget
+      FollowUpEngine.tsx          — 3-3-3 follow-up task engine
+      MemoryNuggets.tsx           — Key lead memory display
   lib/
-    leads.ts                      — Lead TypeScript types + static seed data
-    db.ts                         — PostgreSQL pool helpers (query, queryOne)
-    gemini.ts                     — Gemini client, system prompt, extractMemoryFrom*()
-    personaEngine.ts              — Email classifier + real estate intel extractor (IMAP)
-    useLeadMemory.ts              — SSE hook: streams context_memory updates live
+    db.ts                         — PostgreSQL pool + helpers (query, queryOne)
+    personaEngine.ts              — AI extraction: extractPersonaFromEmail, analyzeAgentNote,
+                                    analyzeCallTranscript (implicit signal detection)
+    gemini.ts                     — OpenRouter wrapper + email helpers
   services/
-    emailService.ts               — IMAP listener: polls inbox every 5 min, processes leads
-  instrumentation.ts              — Next.js server hook: starts emailService on boot
-public/
-  manifest.json                   — PWA manifest
-  icons/icon.svg                  — PWA icon
+    emailService.ts               — IMAP listener (imapflow) — polls every 5 min
 ```
 
-## Responsive Layout
-- **Mobile (sm)**: MobileTopBar + MobileFeed + LiveTranscriptBar + BottomNav. No sidebar.
-- **Tablet (md)**: Two-pane grid — LeadList (33%) + LeadContext (67%). Top nav. Bottom nav hidden.
-- **Desktop (lg)**: Full three-pane War Room — Sidebar (fixed left) + LeadList + LeadContext + IntelligencePanel (fixed right).
+### Database Schema
+```sql
+leads:
+  id varchar PK, name, phone, email, status ('HOT'|'WARM'|'COLD'|'DEAD'),
+  lead_type, source, budget, notes, contact_count, last_contacted_at,
+  context_memory JSONB, created_at, updated_at
 
-## Design System
-- **Background**: `#0e1321` (deep obsidian)
-- **Primary accent**: `#4edea3` (mint/teal)
-- **Glass Cards**: `rgba(47, 52, 68, 0.6)` + `backdrop-blur(20px)`
-- **Terminal Transcripts**: `surface-container-lowest` + Space Grotesk + glow on keywords
-- **Gradient CTAs**: `linear-gradient(135deg, #10b981, #4edea3)`
-- **Fonts**: Manrope (headlines), Inter (body), Space Grotesk (labels/terminal) — loaded via globals.css @import only
+settings:
+  key varchar PK, value varchar
 
-## Cognitive Core — context_memory JSONB Schema
-```json
+lead_interactions:
+  id serial PK, lead_id FK, type, channel, content, created_at
+```
+
+### context_memory JSONB Fields
+```typescript
 {
-  "facts": [],
-  "budget": null,
-  "neighborhoods": [],
-  "specific_needs": [],
-  "suggested_tips": [],
-  "transcript_highlights": [],
-  "sentiment_label": "High Intent | Just Browsing | Frustrated | null",
-  "strategy_tip": null,
-  "property_interest": null,
-  "intent": "buying | selling | renting | investing | null",
-  "urgency": null,
-  "financing_status": "pre-approved | seeking-financing | cash | null"
+  intent: string,          // buying | selling | renting | investing
+  budget: string,
+  urgency: string,
+  financing_status: string,
+  property_interest: string,
+  neighborhoods: string[],
+  specific_needs: string[],
+  facts: string[],
+  memory_nuggets: string[],
+  suggested_tips: string[],
+  transcript_highlights: string[],
+  sentiment_label: string,
+  strategy_tip: string,
+  implicit_signals: string[],  // AI-detected: price sensitivity, hesitation, enthusiasm
 }
 ```
 
-## Email Intelligence Flow
-1. IMAP listener (`emailService.ts`) polls every 5 minutes for UNSEEN messages
-2. Each email is sent to `personaEngine.ts` → Gemini classifies as `new_lead` or `ongoing_conversation`
-3. Real estate intel extracted: property interest, intent, budget, urgency, financing status
-4. If email matches an existing lead → `context_memory` merged; if new → lead created in DB
-5. Email marked as `\Seen` to prevent double-processing
-6. SSE stream pushes updated memory to all connected War Room clients in real time
+### Required Secrets
+| Secret | Purpose |
+|--------|---------|
+| `OPENROUTER_API_KEY` | AI intelligence extraction (gemini-2.5-flash via OpenRouter) |
+| `TWILIO_ACCOUNT_SID` | Voice calls |
+| `TWILIO_AUTH_TOKEN` | Voice calls |
+| `TWILIO_PHONE_NUMBER` | Caller ID for outbound calls |
+| `GMAIL_USER` | Gmail SMTP sender (campfireburro@gmail.com) |
+| `GMAIL_APP_PASSWORD` | Gmail App Password for SMTP auth |
+| `IMAP_PASS` | Gmail IMAP password for email listener |
+| `DATABASE_URL` | Replit PostgreSQL |
 
-## API Reference
+### Optional Env Vars
+| Var | Purpose |
+|-----|---------|
+| `AGENT_PHONE_NUMBER` | Fallback agent phone if not in settings table |
+| `NEXT_PUBLIC_APP_URL` | Public URL for Twilio webhooks (auto-detected from REPLIT_DEV_DOMAIN) |
 
-### POST /api/call
-Twilio Conference bridge. Dials agent first, then lead.
-- **Body**: `{ to, name, leadId, agentPhone? }`
-- **Falls back**: agentPhone → settings DB table → AGENT_PHONE_NUMBER env var
+### Design Tokens
+- **Primary**: `#4edea3` (emerald green)
+- **Background**: `#0e1321` (near-black navy)
+- **Fonts**: Manrope (headline), Inter (body), Space Grotesk (labels)
+- **Glass card**: `bg-surface-container` + `border-white/5`
 
-### POST /api/demo/inject
-Demo endpoint for judges. Simulates email/call text through Gemini without real Twilio/SendGrid.
-- **Body**: `{ leadId, type: "email"|"call", content }`
-
-### GET /api/leads/[id]/stream
-Server-Sent Events. Pushes `memory_update` events every 3 seconds when DB changes.
-
-## Environment Variables Required
-```
-# AI
-GEMINI_API_KEY=
-
-# IMAP (inbound email listener)
-IMAP_HOST=imap.gmail.com
-IMAP_USER=agent@yourdomain.com
-IMAP_PASS=your-app-password
-IMAP_PORT=993          # optional, default 993
-IMAP_TLS=true          # optional, default true
-
-# Twilio (call bridge)
-TWILIO_ACCOUNT_SID=ACxxxx
-TWILIO_AUTH_TOKEN=xxxx
-TWILIO_PHONE_NUMBER=+1xxxxxxxxxx
-AGENT_PHONE_NUMBER=+1xxxxxxxxxx   # fallback if not set via Settings UI
-
-# SendGrid (outbound email)
-SENDGRID_API_KEY=SG.xxxx
-SENDGRID_FROM_EMAIL=noreply@yourdomain.com
-```
-
-## Run
-```bash
-npm run dev   # Development on port 5000
-npm run build # Production build
-npm start     # Production server on port 5000
-```
+### Key Patterns
+- **SSE Stream**: `/api/leads/[id]/stream` polls DB every 3s, sends `memory_update` events when `updated_at` changes
+- **AI extraction**: All AI calls use `callOpenRouter()` in `gemini.ts` — OpenAI-compatible format at `https://openrouter.ai/api/v1/chat/completions`
+- **mergeIntoMemory**: Used in `analyzeAgentNote` to merge new AI extraction into existing `context_memory` without overwriting
+- **Implicit signals**: `analyzeCallTranscript` detects price sensitivity, hesitation, urgency cues, enthusiasm beyond what's explicitly stated

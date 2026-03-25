@@ -1,0 +1,56 @@
+Objective:
+Implement a Twilio Voice strategy that bridges a call between an Agent and a Lead, transcribes the conversation with speaker diarization, and processes the transcript using Gemini for lead intelligence.
+
+Technical Requirements:
+
+The Call Flow (Logic):
+
+Initiate an outbound call to the Agent first using the Twilio SDK.
+
+Use the Url parameter in the outbound call to point to a TwiML Webhook endpoint (e.g., /voice/bridge-lead).
+
+When the Agent answers, this Webhook must return TwiML <Dial> to call the Lead.
+
+Dynamic Number Handling:
+
+The system must accept overrides for both the agentNumber and leadNumber. If no override is provided, fetch the defaults from our database.
+
+Advanced Transcription (Diarization):
+
+Enable Dual-Channel Recording or Twilio’s Conversation Transcription.
+
+The transcription must distinguish between the Agent and the Lead (Speaker ID).
+
+Post-Call AI Processing:
+
+Create a Webhook (/voice/transcription-callback) that triggers once the transcript is ready.
+
+This Webhook should send the text to our personaEngine.ts (Gemini).
+
+Gemini must parse the conversation to extract: Budget, Property Preferences, Timeline, and Sentiment.
+
+Update the lead's record in the database with these new insights.
+
+Project Structure:
+
+src/services/voiceService.ts: Logic for initiating the Twilio call.
+
+src/routes/voiceRoutes.ts: Express endpoints for the TwiML response and the transcription callback.
+
+src/lib/personaEngine.ts: Update existing Gemini logic to handle multi-speaker transcripts.
+
+How the "Bridge" Works (The Technical Secret)
+To ensure the Lead doesn't just hear silence or a ringing tone while the Agent is still connecting, you use TwiML.
+
+Step 1: Your app tells Twilio: "Call the Agent at [Number]."
+
+Step 2: The Agent picks up. Twilio asks your app: "What now?"
+
+Step 3: Your app responds:  <Dial><Number>[Lead_Number]</Number></Dial>.
+
+Step 4: Only then does the Lead's phone ring.
+
+Enhancing the Lead Intelligence
+Since this is a real-time conversation, Gemini should be prompted to look for "Implicit Needs."
+
+Example: If the lead sounds hesitant about a price point, Gemini should flag "Price Sensitivity: High" even if they don't explicitly say "it's too expensive."
