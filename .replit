@@ -37,5 +37,5 @@ externalPort = 80
 [userenv]
 
 [userenv.shared]
-IMAP_PORT = "143"
-IMAP_TLS = "false"
+IMAP_PORT = "993"
+IMAP_TLS = "true"
