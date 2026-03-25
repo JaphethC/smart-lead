@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Sidebar from '@/components/layout/Sidebar'
 import BottomNav from '@/components/layout/BottomNav'
 import TopBar from '@/components/layout/TopBar'
@@ -11,7 +11,18 @@ import LiveTranscriptBar from '@/components/features/LiveTranscriptBar'
 import { LEADS, Lead } from '@/lib/leads'
 
 export default function WarRoom() {
-  const [selectedLead, setSelectedLead] = useState<Lead>(LEADS[0])
+  const [selectedLead, setSelectedLead] = useState<Lead | null>(null)
+
+  useEffect(() => {
+    fetch('/api/leads')
+      .then((r) => r.json())
+      .then((leads) => {
+        // Default to Marcus Thorne if available, else first lead
+        const defaultLead = leads.find((l: Lead) => l.id === 'marcus-thorne') || leads[0] || LEADS[0]
+        setSelectedLead(defaultLead)
+      })
+      .catch(() => setSelectedLead(LEADS[0]))
+  }, [])
 
   return (
     <>
@@ -31,9 +42,9 @@ export default function WarRoom() {
           <TopBar />
           <div className="flex flex-1 overflow-hidden">
             {/* Lead list pane */}
-            <LeadList selectedId={selectedLead.id} onSelect={setSelectedLead} />
+            <LeadList selectedId={selectedLead?.id || ''} onSelect={setSelectedLead} />
             {/* Tabbed detail pane — Overview & Actions */}
-            <LeadContext lead={selectedLead} />
+            {selectedLead && <LeadContext lead={selectedLead} />}
           </div>
         </div>
       </div>
