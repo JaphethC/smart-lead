@@ -202,3 +202,60 @@ export function mergeIntoMemory(
     financing_status: extracted.financing_status || existing.financing_status || null,
   }
 }
+
+// ─── Note Analysis ────────────────────────────────────────────────────────────
+
+/**
+ * Analyzes an agent-added note and generates relevant AI tips to merge into context memory
+ */
+export async function analyzeAgentNote(
+  noteText: string,
+  leadName?: string,
+  existingMemory?: Record<string, unknown>
+): Promise<{ suggested_tips: string[] }> {
+  try {
+    const model = getGemini()
+    
+    const existingContext = existingMemory
+      ? `\n\nExisting lead context:\n${JSON.stringify(
+          {
+            facts: existingMemory.facts,
+            neighborhoods: existingMemory.neighborhoods,
+            specific_needs: existingMemory.specific_needs,
+            memory_nuggets: existingMemory.memory_nuggets,
+          },
+          null,
+          2
+        )}`
+      : ''
+
+    const prompt = `You are a Real Estate CRM Intelligence Engine. An agent has just added a note about a lead.
+Analyze this note and generate 2-3 specific, actionable tips the agent should consider for next steps.
+Tips should be concrete talking points, property suggestions, or follow-up strategies.
+
+LEAD: ${leadName || 'Unknown'}
+AGENT NOTE:
+${noteText}
+${existingContext}
+
+Return ONLY a valid JSON object with this exact structure (no markdown):
+{
+  "suggested_tips": ["tip 1", "tip 2", "tip 3"]
+}`
+
+    const result = await model.generateContent(prompt)
+    const text = result.response.text().trim()
+    try {
+      const response = JSON.parse(text)
+      return {
+        suggested_tips: Array.isArray(response.suggested_tips) ? response.suggested_tips : [],
+      }
+    } catch {
+      console.warn('[PersonaEngine] Failed to parse note analysis response')
+      return { suggested_tips: [] }
+    }
+  } catch (err) {
+    console.warn('[PersonaEngine] Failed to analyze note:', err instanceof Error ? err.message : 'unknown error')
+    return { suggested_tips: [] }
+  }
+}
