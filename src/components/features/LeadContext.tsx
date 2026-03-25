@@ -162,7 +162,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
         showToast(data.error || 'Email failed')
       }
     } catch {
-      showToast('Email failed — check SendGrid credentials')
+      showToast('Email failed — check Gmail credentials')
     }
     setEmailLoading(false)
   }

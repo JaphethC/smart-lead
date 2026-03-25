@@ -63,7 +63,7 @@ export default function IntelligencePanel({
       if (res.ok) showToast(`Email sent to ${leadName}`)
       else showToast(data.error || 'Email failed')
     } catch {
-      showToast('Email failed — check SendGrid credentials')
+      showToast('Email failed — check Gmail credentials')
     }
     setEmailLoading(false)
   }

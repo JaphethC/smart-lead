@@ -168,7 +168,7 @@ export default function ActivityFeed() {
         showToast(data.error || 'Email failed')
       }
     } catch {
-      showToast('Email failed — check SendGrid config')
+      showToast('Email failed — check Gmail config')
     }
     setLoading(null)
   }
