@@ -1,6 +1,12 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
 
+export interface AgentNote {
+  text: string
+  method: string
+  timestamp: string
+}
+
 export interface ContextMemory {
   facts: string[]
   budget: string | null
@@ -11,6 +17,7 @@ export interface ContextMemory {
   sentiment_label: 'High Intent' | 'Just Browsing' | 'Frustrated' | null
   strategy_tip: string | null
   memory_nuggets: string[]
+  agent_notes: AgentNote[]
   intent?: string | null
   urgency?: string | null
   property_interest?: string | null
@@ -27,6 +34,7 @@ const defaultMemory = (): ContextMemory => ({
   sentiment_label: null,
   strategy_tip: null,
   memory_nuggets: [],
+  agent_notes: [],
 })
 
 export function useLeadMemory(leadId: string | null) {

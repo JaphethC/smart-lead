@@ -34,16 +34,55 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const [callLoading, setCallLoading] = useState(false)
   const [emailLoading, setEmailLoading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
+  const [contactMethod, setContactMethod] = useState<string>('in-person')
+  const [contactNote, setContactNote] = useState('')
+  const [contactLoading, setContactLoading] = useState(false)
+  const [noteText, setNoteText] = useState('')
+  const [noteLoading, setNoteLoading] = useState(false)
 
   const showToast = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(null), 3500)
   }
 
-  const recordContact = async () => {
+  const recordContact = async (method?: string, note?: string) => {
     try {
-      await fetch(`/api/leads/${lead.id}/contact`, { method: 'POST' })
+      await fetch(`/api/leads/${lead.id}/contact`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ method: method || undefined, note: note || undefined }),
+      })
     } catch {}
+  }
+
+  const handleLogManualContact = async () => {
+    setContactLoading(true)
+    try {
+      await recordContact(contactMethod, contactNote.trim() || undefined)
+      showToast(`Contact logged — ${contactMethod.replace('-', ' ')}`)
+      setContactNote('')
+    } catch {
+      showToast('Failed to log contact')
+    }
+    setContactLoading(false)
+  }
+
+  const handleAddNote = async () => {
+    const text = noteText.trim()
+    if (!text) return
+    setNoteLoading(true)
+    try {
+      await fetch(`/api/leads/${lead.id}/note`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      })
+      showToast('Note saved to memory')
+      setNoteText('')
+    } catch {
+      showToast('Failed to save note')
+    }
+    setNoteLoading(false)
   }
 
   const handleCall = async () => {
@@ -557,6 +596,106 @@ export default function LeadContext({ lead }: LeadContextProps) {
             <span className="material-symbols-outlined">mail</span>
             {emailLoading ? 'SENDING…' : lead.isStale ? 'SEND VALUE-ADDED EMAIL' : 'SEND INTELLIGENCE BRIEF'}
           </button>
+
+          {/* ── Log Manual Contact ── */}
+          <div className="p-5 rounded-xl border border-outline-variant/15 bg-surface-container-low/40 space-y-4">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-primary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>fact_check</span>
+              <h3 className="font-label text-xs uppercase tracking-[0.2em] text-primary">Log Manual Contact</h3>
+            </div>
+            <p className="text-xs text-slate-500">Record a contact that happened outside the app — in person, phone, text, etc.</p>
+
+            {/* Method selector */}
+            <div className="grid grid-cols-2 gap-2">
+              {[
+                { id: 'in-person', label: 'In Person', icon: 'handshake' },
+                { id: 'phone', label: 'Phone Call', icon: 'call' },
+                { id: 'text', label: 'Text Message', icon: 'chat' },
+                { id: 'other', label: 'Other', icon: 'more_horiz' },
+              ].map((m) => (
+                <button
+                  key={m.id}
+                  onClick={() => setContactMethod(m.id)}
+                  className={`flex items-center gap-2 px-3 py-2.5 rounded-lg font-label text-xs transition-all ${
+                    contactMethod === m.id
+                      ? 'bg-primary/15 text-primary border border-primary/40'
+                      : 'bg-surface-container text-slate-400 border border-outline-variant/10 hover:text-slate-200'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: `'FILL' ${contactMethod === m.id ? 1 : 0}` }}>{m.icon}</span>
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Optional note */}
+            <textarea
+              value={contactNote}
+              onChange={(e) => setContactNote(e.target.value)}
+              placeholder="Optional note (e.g. met at open house, very interested in 3br…)"
+              rows={2}
+              className="w-full bg-surface-container-highest border border-outline-variant/20 rounded-xl px-4 py-3 text-on-surface font-label text-xs placeholder:text-slate-600 focus:outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20 transition-all resize-none"
+            />
+
+            <button
+              onClick={handleLogManualContact}
+              disabled={contactLoading}
+              className="w-full py-3 rounded-xl font-headline font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-60 bg-surface-container-highest text-primary hover:bg-surface-container-high"
+            >
+              {contactLoading ? (
+                <><span className="w-3 h-3 rounded-full border-2 border-current/30 border-t-current animate-spin" />Logging…</>
+              ) : (
+                <><span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>Mark as Followed Up</>
+              )}
+            </button>
+          </div>
+
+          {/* ── Agent Notes ── */}
+          <div className="p-5 rounded-xl border border-slate-700/40 bg-surface-container-low/30 space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-slate-400 text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>edit_note</span>
+              <h3 className="font-label text-xs uppercase tracking-[0.2em] text-slate-400">Memory Notes</h3>
+            </div>
+
+            {/* Existing notes */}
+            {memory.agent_notes && memory.agent_notes.length > 0 && (
+              <ul className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                {[...memory.agent_notes].reverse().map((n, i) => (
+                  <li key={i} className="bg-surface-container rounded-lg px-3 py-2.5 space-y-1">
+                    <p className="text-xs text-on-surface leading-relaxed">{n.text}</p>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[10px] font-label text-slate-600 capitalize">{n.method?.replace('-', ' ')}</span>
+                      <span className="text-[10px] text-slate-700">·</span>
+                      <span className="text-[10px] font-label text-slate-600">
+                        {new Date(n.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {/* New note input */}
+            <textarea
+              value={noteText}
+              onChange={(e) => setNoteText(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) handleAddNote() }}
+              placeholder="Add a memory note… (Cmd+Enter to save)"
+              rows={3}
+              className="w-full bg-surface-container-highest border border-outline-variant/20 rounded-xl px-4 py-3 text-on-surface font-label text-xs placeholder:text-slate-600 focus:outline-none focus:border-slate-500/40 focus:ring-1 focus:ring-slate-500/20 transition-all resize-none"
+            />
+            <button
+              onClick={handleAddNote}
+              disabled={noteLoading || !noteText.trim()}
+              className="w-full py-2.5 rounded-xl font-headline font-bold text-sm flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50 bg-slate-800 text-slate-200 hover:bg-slate-700"
+            >
+              {noteLoading ? (
+                <><span className="w-3 h-3 rounded-full border-2 border-current/30 border-t-current animate-spin" />Saving…</>
+              ) : (
+                <><span className="material-symbols-outlined text-sm">save</span>Save to Memory</>
+              )}
+            </button>
+          </div>
 
           {/* Memory Nuggets — Relationship Context in Actions tab */}
           {hasNuggets && (
