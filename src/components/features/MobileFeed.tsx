@@ -3,6 +3,14 @@ import { useState, useEffect, useCallback } from 'react'
 import { Lead } from '@/lib/leads'
 import { useLeadMemory, useSettings, useAgentPhone } from '@/lib/useLeadMemory'
 
+// ── Phone formatter ────────────────────────────────────────────────────────────
+function formatPhoneNumber(phone: string): string {
+  const digits = phone.replace(/\D/g, '')
+  if (digits.length === 10) return `+1 (${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`
+  if (digits.length === 11 && digits[0] === '1') return `+1 (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`
+  return phone
+}
+
 // ── Elapsed timer ──────────────────────────────────────────────────────────────
 function ElapsedBadge({ createdAt }: { createdAt?: string }) {
   const [elapsed, setElapsed] = useState(0)
@@ -424,7 +432,7 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
                           How calls arrive
                         </p>
                         <p className="font-label text-[11px] text-blue-200/80">
-                          Both you and {lead.name} will receive a call from <span className="font-mono font-semibold text-blue-100">{settings.twilio_phone_number}</span>
+                          Both you and {lead.name} will receive a call from <span className="font-mono font-semibold text-blue-100">{formatPhoneNumber(settings.twilio_phone_number)}</span>
                         </p>
                       </div>
                     </div>
