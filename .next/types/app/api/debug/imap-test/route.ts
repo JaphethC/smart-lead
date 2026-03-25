@@ -1,8 +1,8 @@
-// File: /home/runner/workspace/src/app/api/debug/imap-config/route.ts
-import * as entry from '../../../../../../src/app/api/debug/imap-config/route.js'
+// File: /home/runner/workspace/src/app/api/debug/imap-test/route.ts
+import * as entry from '../../../../../../src/app/api/debug/imap-test/route.js'
 import type { NextRequest } from 'next/server.js'
 
-type TEntry = typeof import('../../../../../../src/app/api/debug/imap-config/route.js')
+type TEntry = typeof import('../../../../../../src/app/api/debug/imap-test/route.js')
 
 // Check that the entry is a valid entry
 checkFields<Diff<{
