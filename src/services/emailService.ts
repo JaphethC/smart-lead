@@ -62,17 +62,16 @@ async function fetchUnseenEmails(): Promise<RawEmail[]> {
     const lock = await client.getMailboxLock('INBOX')
 
     try {
-      // Search for UNSEEN messages first, but also check recent emails in case Gmail marks them as seen
-      const unseenUids = await client.search({ seen: false })
-      // Also get the last 50 emails to catch recently-received ones that might be marked seen
+      // Only fetch genuinely unseen messages to preserve Gemini quota
       const allUids = await client.search({ all: true })
-      const recentUids = allUids.slice(-50)
-      
-      // Combine: prioritize unseen, but include recent emails
+      const unseenUids = await client.search({ seen: false })
+
+      // Also grab last 5 (not 50) recent emails as a safety net for Gmail's auto-mark-seen behaviour
+      const recentUids = allUids.slice(-5)
       const uidSet = new Set([...unseenUids, ...recentUids])
       const uids = Array.from(uidSet).sort((a, b) => b - a)
 
-      console.log(`[EmailService] INBOX check: ${allUids.length} total, ${unseenUids.length} unseen, processing ${uids.length} recent`)
+      console.log(`[EmailService] INBOX check: ${allUids.length} total, ${unseenUids.length} unseen, processing ${uids.length} candidate(s)`)
 
       if (uids.length === 0) return []
 
@@ -204,12 +203,48 @@ async function updateLeadMemory(leadId: string, memory: Record<string, unknown>)
   )
 }
 
+// ─── Noise Filtering ─────────────────────────────────────────────────────────
+
+const NOISE_DOMAINS = [
+  'accounts.google.com',
+  'no-reply@google.com',
+  'noreply@google.com',
+  'no-reply@accounts.google.com',
+  'googlemail.com',
+  'mailer-daemon',
+  'postmaster@',
+  'noreply@',
+  'no-reply@',
+  'donotreply@',
+  'notifications@',
+  'bounce',
+]
+
+function isNoiseSender(from: string): boolean {
+  const lower = from.toLowerCase()
+  return NOISE_DOMAINS.some((n) => lower.includes(n))
+}
+
+function extractNameAndEmail(rawFrom: string): { name: string; email: string } {
+  const emailMatch = rawFrom.match(/<([^>]+)>/)
+  const email = emailMatch?.[1]?.trim() || rawFrom.trim()
+  const namePart = rawFrom.split('<')[0].trim().replace(/^["']|["']$/g, '').trim()
+  const name = namePart && namePart !== email ? namePart : email.split('@')[0]
+  return { name, email }
+}
+
 // ─── Process One Email ────────────────────────────────────────────────────────
 
 async function processEmail(email: RawEmail): Promise<void> {
+  // Skip noise/automated senders entirely
+  if (isNoiseSender(email.from)) {
+    console.log(`[EmailService] Skipping noise sender: ${email.from.slice(0, 50)}`)
+    return
+  }
+
   const existing = await findLeadByEmail(email.from)
 
-  let extraction: PersonaExtraction
+  let extraction: PersonaExtraction | null = null
   try {
     console.log(`[EmailService] Analyzing email from ${email.from.slice(0, 50)}...`)
     extraction = await analyzeEmail({
@@ -225,36 +260,55 @@ async function processEmail(email: RawEmail): Promise<void> {
         `intent: ${extraction.intent}`
     )
   } catch (err) {
-    console.error('[EmailService] Gemini extraction failed:', err)
-    return
+    const is429 = (err as { status?: number })?.status === 429 ||
+      (err instanceof Error && err.message.includes('429'))
+    if (is429) {
+      console.warn(`[EmailService] Gemini quota exhausted — creating basic lead from headers for: ${email.from.slice(0, 50)}`)
+    } else {
+      console.error('[EmailService] Gemini extraction failed:', err)
+    }
+    // Fall through with null extraction — use header-only fallback below
   }
 
-  if (existing) {
-    // ── Ongoing Conversation ──
-    const merged = mergeIntoMemory(existing.context_memory || {}, extraction)
-    await updateLeadMemory(existing.id, merged)
-    console.log(`[EmailService] Conversation Updated: ${existing.name}`)
-    console.log(
-      `  → Sentiment: ${extraction.sentiment_label || 'N/A'} | ` +
-        `Intent: ${extraction.intent || 'N/A'} | ` +
-        `Budget: ${extraction.budget || 'N/A'}`
-    )
-    if (extraction.strategy_tip) {
-      console.log(`  → Strategy Tip: ${extraction.strategy_tip}`)
+  if (extraction) {
+    // ── Full AI-enriched path ──
+    if (existing) {
+      const merged = mergeIntoMemory(existing.context_memory || {}, extraction)
+      await updateLeadMemory(existing.id, merged)
+      console.log(`[EmailService] Conversation Updated (AI): ${existing.name}`)
+    } else {
+      const initialMemory = mergeIntoMemory({}, extraction)
+      const newId = await createNewLead(extraction, email.from, initialMemory)
+      console.log(`[EmailService] New Lead (AI): ${extraction.lead_name || email.from} → ID: ${newId}`)
     }
+    if (extraction.strategy_tip) console.log(`  → Strategy Tip: ${extraction.strategy_tip}`)
   } else {
-    // ── New Lead ──
-    const initialMemory = mergeIntoMemory({}, extraction)
-    const newId = await createNewLead(extraction, email.from, initialMemory)
-    console.log(`[EmailService] New Lead Detected: ${extraction.lead_name || email.from}`)
-    console.log(
-      `  → ID: ${newId} | ` +
-        `Type: ${extraction.email_type} | ` +
-        `Intent: ${extraction.intent || 'N/A'} | ` +
-        `Budget: ${extraction.budget || 'N/A'}`
-    )
-    if (extraction.strategy_tip) {
-      console.log(`  → Strategy Tip: ${extraction.strategy_tip}`)
+    // ── Fallback: header-only path (no Gemini) ──
+    if (existing) {
+      // Lead already in system — just log, nothing to update without AI
+      console.log(`[EmailService] Existing lead email received (no AI enrichment): ${existing.name}`)
+    } else {
+      // New unknown sender — create a minimal lead so it appears in the app immediately
+      const { name, email: emailAddr } = extractNameAndEmail(email.from)
+      const fallbackExtraction: PersonaExtraction = {
+        email_type: 'lead_inquiry',
+        lead_name: name,
+        lead_phone: null,
+        intent: 'inquiry',
+        budget: null,
+        neighborhoods: [],
+        specific_needs: [],
+        facts: [],
+        suggested_tips: [],
+        transcript_highlights: [],
+        sentiment_label: null,
+        strategy_tip: null,
+        memory_nuggets: [],
+      }
+      const bareEmail = emailAddr.match(/<([^>]+)>/) ? emailAddr.match(/<([^>]+)>/)![1] : emailAddr
+      const initialMemory = mergeIntoMemory({}, fallbackExtraction)
+      const newId = await createNewLead(fallbackExtraction, email.from, initialMemory)
+      console.log(`[EmailService] New Lead (fallback, no AI): ${name} <${bareEmail}> → ID: ${newId}`)
     }
   }
 }
@@ -330,4 +384,12 @@ export function startEmailListener(): void {
   setInterval(() => {
     pollInbox().catch((err) => console.error('[EmailService] Poll error:', err))
   }, POLL_INTERVAL_MS)
+}
+
+/**
+ * Manually trigger an immediate inbox poll (useful for testing and on-demand refresh).
+ */
+export async function pollInboxNow(): Promise<void> {
+  console.log('[EmailService] Manual inbox poll triggered…')
+  await pollInbox()
 }

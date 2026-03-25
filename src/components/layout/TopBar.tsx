@@ -17,6 +17,22 @@ interface TopBarProps {
 export default function TopBar({ title = 'Activity Pulse', badge = 'LIVE FEED' }: TopBarProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [risk, setRisk] = useState<RiskData | null>(null)
+  const [syncing, setSyncing] = useState(false)
+  const [syncToast, setSyncToast] = useState<string | null>(null)
+
+  const handleSyncNow = async () => {
+    if (syncing) return
+    setSyncing(true)
+    setSyncToast(null)
+    try {
+      await fetch('/api/inbox/poll', { method: 'POST' })
+      setSyncToast('Inbox checked')
+    } catch {
+      setSyncToast('Sync failed')
+    }
+    setSyncing(false)
+    setTimeout(() => setSyncToast(null), 3000)
+  }
 
   useEffect(() => {
     const fetchRisk = () => {
@@ -69,9 +85,21 @@ export default function TopBar({ title = 'Activity Pulse', badge = 'LIVE FEED' }
           )}
 
           <div className="hidden md:flex items-center gap-2 text-slate-500 font-label text-xs uppercase tracking-widest">
-            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-            Syncing Intelligence
+            <span className={`w-2 h-2 rounded-full bg-primary ${syncing ? 'animate-ping' : 'animate-pulse'}`} />
+            {syncToast || 'Syncing Intelligence'}
           </div>
+
+          <button
+            onClick={handleSyncNow}
+            disabled={syncing}
+            title="Check inbox now"
+            className="text-slate-500 hover:text-primary hover:bg-surface-container-highest p-2 rounded-full transition-colors active:scale-95 duration-100 disabled:opacity-50"
+          >
+            <span className={`material-symbols-outlined text-sm ${syncing ? 'animate-spin' : ''}`}>
+              sync
+            </span>
+          </button>
+
           <button
             onClick={() => setSettingsOpen(true)}
             className="text-slate-500 hover:text-primary hover:bg-surface-container-highest p-2 rounded-full transition-colors active:scale-95 duration-100"
