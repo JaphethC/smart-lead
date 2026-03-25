@@ -52,3 +52,30 @@ export async function POST(
     return NextResponse.json({ error: msg }, { status: 500 })
   }
 }
+
+export async function DELETE(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const body = await req.json()
+    const deleteType = body.type // 'all' to delete the most recent contact
+
+    if (deleteType === 'all') {
+      // Decrement contact count and optionally clear last_contacted_at if no more contacts
+      await query(
+        `UPDATE leads
+         SET contact_count = GREATEST(contact_count - 1, 0),
+             last_contacted_at = CASE WHEN contact_count <= 1 THEN NULL ELSE last_contacted_at END,
+             updated_at = NOW()
+         WHERE id = $1`,
+        [params.id]
+      )
+    }
+
+    return NextResponse.json({ ok: true })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'DB error'
+    return NextResponse.json({ error: msg }, { status: 500 })
+  }
+}

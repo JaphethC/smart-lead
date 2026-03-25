@@ -39,10 +39,39 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const [contactLoading, setContactLoading] = useState(false)
   const [noteText, setNoteText] = useState('')
   const [noteLoading, setNoteLoading] = useState(false)
+  const [deletingNote, setDeletingNote] = useState<string | null>(null)
 
   const showToast = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(null), 3500)
+  }
+
+  const handleDeleteNote = async (timestamp: string) => {
+    setDeletingNote(timestamp)
+    try {
+      await fetch(`/api/leads/${lead.id}/note`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ timestamp }),
+      })
+      showToast('Note deleted')
+    } catch {
+      showToast('Failed to delete note')
+    }
+    setDeletingNote(null)
+  }
+
+  const handleDeleteContact = async () => {
+    try {
+      await fetch(`/api/leads/${lead.id}/contact`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'all' }),
+      })
+      showToast('Contact removed and count reversed')
+    } catch {
+      showToast('Failed to remove contact')
+    }
   }
 
   const recordContact = async (method?: string, note?: string) => {
@@ -540,9 +569,20 @@ export default function LeadContext({ lead }: LeadContextProps) {
               <span className={`font-label text-[10px] uppercase tracking-widest ${lead.isStale ? 'text-orange-400' : 'text-slate-500'}`}>
                 3-3-3 Follow-Up Rule
               </span>
-              <span className={`font-label text-[10px] font-bold ${lead.isStale ? 'text-orange-400' : 'text-primary'}`}>
-                {lead.contactCount || 0} contacts logged
-              </span>
+              <div className="flex items-center gap-2">
+                <span className={`font-label text-[10px] font-bold ${lead.isStale ? 'text-orange-400' : 'text-primary'}`}>
+                  {lead.contactCount || 0} contacts logged
+                </span>
+                {(lead.contactCount || 0) > 0 && (
+                  <button
+                    onClick={handleDeleteContact}
+                    className="p-1 rounded text-red-500 hover:bg-red-500/10 text-xs transition-colors"
+                    title="Remove last contact and reverse count"
+                  >
+                    <span className="material-symbols-outlined text-sm">undo</span>
+                  </button>
+                )}
+              </div>
             </div>
             <div className="flex gap-2">
               {[
@@ -661,8 +701,18 @@ export default function LeadContext({ lead }: LeadContextProps) {
             {memory.agent_notes && memory.agent_notes.length > 0 && (
               <ul className="space-y-2 max-h-40 overflow-y-auto pr-1">
                 {[...memory.agent_notes].reverse().map((n, i) => (
-                  <li key={i} className="bg-surface-container rounded-lg px-3 py-2.5 space-y-1">
-                    <p className="text-xs text-on-surface leading-relaxed">{n.text}</p>
+                  <li key={i} className="bg-surface-container rounded-lg px-3 py-2.5 space-y-1 group">
+                    <div className="flex justify-between items-start gap-2">
+                      <p className="text-xs text-on-surface leading-relaxed flex-1">{n.text}</p>
+                      <button
+                        onClick={() => handleDeleteNote(n.timestamp)}
+                        disabled={deletingNote === n.timestamp}
+                        className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded text-red-500 hover:bg-red-500/10 disabled:opacity-50 text-xs"
+                        title="Delete this note"
+                      >
+                        <span className="material-symbols-outlined text-sm">close</span>
+                      </button>
+                    </div>
                     <div className="flex items-center gap-2">
                       <span className="text-[10px] font-label text-slate-600 capitalize">{n.method?.replace('-', ' ')}</span>
                       <span className="text-[10px] text-slate-700">·</span>

@@ -33,12 +33,42 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
   const [contactLoading, setContactLoading] = useState(false)
   const [noteText, setNoteText] = useState('')
   const [noteLoading, setNoteLoading] = useState(false)
+  const [deletingNote, setDeletingNote] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [tab, setTab] = useState<'overview' | 'actions'>('overview')
 
   const showToast = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(null), 3000)
+  }
+
+  const handleDeleteNote = async (timestamp: string) => {
+    setDeletingNote(timestamp)
+    try {
+      await fetch(`/api/leads/${lead.id}/note`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ timestamp }),
+      })
+      showToast('Note deleted')
+    } catch {
+      showToast('Failed to delete note')
+    }
+    setDeletingNote(null)
+  }
+
+  const handleDeleteContact = async () => {
+    try {
+      await fetch(`/api/leads/${lead.id}/contact`, {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: 'all' }),
+      })
+      showToast('Contact removed and count reversed')
+      onRefresh()
+    } catch {
+      showToast('Failed to remove contact')
+    }
   }
 
   const createdMsAgo = lead.createdAt ? Date.now() - new Date(lead.createdAt).getTime() : Infinity
@@ -290,8 +320,16 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
                   <p className="font-label text-[10px] uppercase tracking-widest text-slate-500 mb-2">Memory Notes</p>
                   <ul className="space-y-2">
                     {[...memory.agent_notes].reverse().slice(0, 3).map((n, i) => (
-                      <li key={i} className="text-xs text-slate-300 leading-relaxed">
-                        <span className="text-slate-500 mr-1">{n.method?.replace('-', ' ')} ·</span>{n.text}
+                      <li key={i} className="text-xs text-slate-300 leading-relaxed flex justify-between items-start gap-2 group">
+                        <span><span className="text-slate-500 mr-1">{n.method?.replace('-', ' ')} ·</span>{n.text}</span>
+                        <button
+                          onClick={() => handleDeleteNote(n.timestamp)}
+                          disabled={deletingNote === n.timestamp}
+                          className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-0.5 text-red-500 text-xs disabled:opacity-50"
+                          title="Delete note"
+                        >
+                          <span className="material-symbols-outlined text-xs">close</span>
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -302,7 +340,18 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
               <div className={`p-4 rounded-xl border ${lead.isStale ? 'border-orange-500/30 bg-orange-950/20' : 'border-outline-variant/10 bg-surface-container-low/30'}`}>
                 <div className="flex items-center justify-between mb-3">
                   <span className={`font-label text-[10px] uppercase tracking-widest ${lead.isStale ? 'text-orange-400' : 'text-slate-500'}`}>3-3-3 Follow-Up Rule</span>
-                  <span className={`font-label text-[10px] font-bold ${lead.isStale ? 'text-orange-400' : 'text-primary'}`}>{lead.contactCount ?? 0} contacts</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`font-label text-[10px] font-bold ${lead.isStale ? 'text-orange-400' : 'text-primary'}`}>{lead.contactCount ?? 0} contacts</span>
+                    {(lead.contactCount ?? 0) > 0 && (
+                      <button
+                        onClick={handleDeleteContact}
+                        className="p-0.5 rounded text-red-500 hover:bg-red-500/10 text-xs transition-colors"
+                        title="Remove last contact and reverse count"
+                      >
+                        <span className="material-symbols-outlined text-xs">undo</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   {[{ label: 'Week 1', target: 3 }, { label: 'Month 1', target: 6 }, { label: 'Month 3', target: 9 }].map((phase, pi) => {
@@ -402,9 +451,19 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
                 {hasNotes && (
                   <ul className="space-y-1.5 max-h-28 overflow-y-auto">
                     {[...memory.agent_notes].reverse().map((n, i) => (
-                      <li key={i} className="bg-surface-container rounded-lg px-3 py-2 text-xs text-on-surface">
-                        {n.text}
-                        <span className="text-slate-600 text-[10px] ml-2">{n.method?.replace('-', ' ')}</span>
+                      <li key={i} className="bg-surface-container rounded-lg px-3 py-2 text-xs text-on-surface flex justify-between items-start gap-2 group">
+                        <span>
+                          {n.text}
+                          <span className="text-slate-600 text-[10px] ml-2 block">{n.method?.replace('-', ' ')}</span>
+                        </span>
+                        <button
+                          onClick={() => handleDeleteNote(n.timestamp)}
+                          disabled={deletingNote === n.timestamp}
+                          className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity p-0.5 text-red-500 text-xs disabled:opacity-50"
+                          title="Delete note"
+                        >
+                          <span className="material-symbols-outlined text-xs">close</span>
+                        </button>
                       </li>
                     ))}
                   </ul>
@@ -562,7 +621,7 @@ export default function MobileFeed() {
                             }`}>
                               {isCritical ? 'CRITICAL' : lead.status}
                             </span>
-                            {lead.contactCount > 0 && (
+                            {(lead.contactCount ?? 0) > 0 && (
                               <p className="font-label text-[9px] text-slate-600 mt-1">{lead.contactCount} contacts</p>
                             )}
                           </div>
