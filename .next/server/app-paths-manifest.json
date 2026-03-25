@@ -2,5 +2,6 @@
   "/page": "app/page.js",
   "/api/settings/route": "app/api/settings/route.js",
   "/api/leads/[id]/memory/route": "app/api/leads/[id]/memory/route.js",
-  "/api/leads/[id]/stream/route": "app/api/leads/[id]/stream/route.js"
+  "/api/leads/[id]/stream/route": "app/api/leads/[id]/stream/route.js",
+  "/api/debug/imap-config/route": "app/api/debug/imap-config/route.js"
 }
