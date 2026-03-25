@@ -27,6 +27,8 @@ export async function POST(req: NextRequest) {
       },
     })
 
+    console.log(`[Email] Attempting to send from ${gmailUser} to ${to}`)
+
     const mailOptions = {
       from: `Lead Agent <${gmailUser}>`,
       to,
@@ -44,15 +46,17 @@ export async function POST(req: NextRequest) {
       `,
     }
 
-    await transporter.sendMail(mailOptions)
+    const info = await transporter.sendMail(mailOptions)
+    console.log(`[Email] Successfully sent: ${info.messageId}`)
 
     return NextResponse.json({
       success: true,
       message: `Email sent to ${name || to}`,
+      messageId: info.messageId,
     })
   } catch (err: unknown) {
     const errorMessage = err instanceof Error ? err.message : 'Unknown error'
-    console.error('[Email] Error sending via Gmail:', errorMessage)
+    console.error('[Email] Error sending via Gmail:', errorMessage, err)
     return NextResponse.json({ error: errorMessage }, { status: 500 })
   }
 }
