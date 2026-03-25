@@ -13,7 +13,7 @@ export async function POST(req: NextRequest) {
     const id = `${name.toLowerCase().replace(/\s+/g, '-')}-${Date.now()}`
 
     const result = await query(
-      `INSERT INTO leads (id, name, email, phone, type, location, budget, status, created_at, updated_at, contact_count, context_memory)
+      `INSERT INTO leads (id, name, email, phone, lead_type, location, budget, status, created_at, updated_at, contact_count, context_memory)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW(), 0, $9)
        RETURNING *`,
       [
