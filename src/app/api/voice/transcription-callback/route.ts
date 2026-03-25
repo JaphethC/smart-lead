@@ -159,6 +159,31 @@ async function transcribeWithOpenRouter(audioBuffer: Buffer): Promise<string | n
   }
 }
 
+// ── Extract caller's name from transcript ────────────────────────────────────
+
+function extractCallerName(transcript: string): string | null {
+  if (!transcript) return null
+
+  // Common patterns: "my name is X", "this is X", "I'm X", "It's X"
+  const patterns = [
+    /(?:my\s+name\s+is|this\s+is|I'm|it's)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/i,
+    /(?:call\s+me|you\s+can\s+call\s+me)\s+([A-Z][a-z]+(?:\s+[A-Z][a-z]+)?)/i,
+  ]
+
+  for (const pattern of patterns) {
+    const match = transcript.match(pattern)
+    if (match && match[1]) {
+      const name = match[1].trim()
+      // Only accept if it looks like a reasonable name (2-20 chars, mostly letters)
+      if (name.length >= 2 && name.length <= 30 && /^[A-Za-z\s]+$/.test(name)) {
+        return name
+      }
+    }
+  }
+
+  return null
+}
+
 // ── Main transcription function ───────────────────────────────────────────────
 
 async function transcribeAudio(audioBuffer: Buffer): Promise<string | null> {
@@ -257,6 +282,21 @@ export async function POST(req: NextRequest) {
     if (!lead) {
       console.warn(`[transcription-callback] Lead not found: ${leadId}`)
       return NextResponse.json({ received: true, matched: false })
+    }
+
+    // Try to extract caller's name from transcript if lead is "Unknown Caller"
+    if (lead.name === 'Unknown Caller') {
+      const extractedName = extractCallerName(transcriptText)
+      if (extractedName) {
+        console.log(`[transcription-callback] Extracted caller name: ${extractedName}`)
+        await query(
+          `UPDATE leads SET name = $1, updated_at = NOW() WHERE id = $2`,
+          [extractedName, leadId]
+        ).catch((err) =>
+          console.error('[transcription-callback] Failed to update lead name:', err)
+        )
+        lead.name = extractedName
+      }
     }
 
     const existingMemory = (lead.context_memory as Record<string, unknown>) || {}

@@ -84,6 +84,23 @@ async function handleInbound(req: NextRequest): Promise<NextResponse> {
     ).catch(() => null)
   }
 
+  // If no match, create a blank lead so the call transcript gets stored
+  if (!lead) {
+    try {
+      const newLeadId = `inbound-${callSid.slice(0, 8)}`
+      await query(
+        `INSERT INTO leads (id, phone, name, email, status, lead_type, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+         ON CONFLICT DO NOTHING`,
+        [newLeadId, callerPhone, 'Unknown Caller', '', 'NEW', 'inbound']
+      )
+      lead = { id: newLeadId, name: 'Unknown Caller' }
+      console.log(`[inbound] Created new lead for inbound call: ${newLeadId}`)
+    } catch (err) {
+      console.error('[inbound] Failed to create lead for inbound call:', err)
+    }
+  }
+
   const leadId = lead?.id || ''
   const leadName = lead?.name || 'Unknown Caller'
   const conferenceRoom = `warroom-inbound-${callSid}`
