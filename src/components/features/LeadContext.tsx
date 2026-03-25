@@ -40,6 +40,9 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const [noteText, setNoteText] = useState('')
   const [noteLoading, setNoteLoading] = useState(false)
   const [deletingNote, setDeletingNote] = useState<string | null>(null)
+  const [showCallDialog, setShowCallDialog] = useState(false)
+  const [callLeadPhone, setCallLeadPhone] = useState('')
+  const [callAgentPhone, setCallAgentPhone] = useState('')
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -114,13 +117,30 @@ export default function LeadContext({ lead }: LeadContextProps) {
     setNoteLoading(false)
   }
 
+  const openCallDialog = () => {
+    setCallLeadPhone(lead.phone || '')
+    setCallAgentPhone(agentPhone || '')
+    setShowCallDialog(true)
+  }
+
   const handleCall = async () => {
+    const targetPhone = callLeadPhone.trim()
+    if (!targetPhone) {
+      showToast('Enter the lead\'s phone number to continue')
+      return
+    }
+    setShowCallDialog(false)
     setCallLoading(true)
     try {
       const res = await fetch('/api/call', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: lead.phone, name: lead.name, leadId: lead.id, agentPhone }),
+        body: JSON.stringify({
+          to: targetPhone,
+          name: lead.name,
+          leadId: lead.id,
+          agentPhone: callAgentPhone.trim() || agentPhone,
+        }),
       })
       const data = await res.json()
       if (res.ok) {
@@ -194,6 +214,102 @@ export default function LeadContext({ lead }: LeadContextProps) {
       {toast && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 bg-surface-container-highest border border-primary/30 text-primary font-label text-sm px-5 py-3 rounded-xl shadow-xl whitespace-nowrap">
           {toast}
+        </div>
+      )}
+
+      {/* Pre-Call Dialog */}
+      {showCallDialog && (
+        <div
+          className="absolute inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowCallDialog(false) }}
+        >
+          <div className="bg-[#131929] border border-white/10 rounded-2xl shadow-2xl w-full max-w-sm mx-4 overflow-hidden">
+            {/* Dialog Header */}
+            <div className="px-6 pt-6 pb-4 border-b border-white/5 flex items-center justify-between">
+              <div>
+                <p className="font-label text-[10px] uppercase tracking-widest text-primary mb-0.5">Call Bridge</p>
+                <h3 className="font-headline font-bold text-lg text-on-surface">{lead.name}</h3>
+              </div>
+              <button
+                onClick={() => setShowCallDialog(false)}
+                className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-slate-400 hover:text-on-surface hover:bg-surface-container-high transition-colors"
+              >
+                <span className="material-symbols-outlined text-lg">close</span>
+              </button>
+            </div>
+
+            {/* Fields */}
+            <div className="px-6 py-5 space-y-4">
+              {/* Lead Phone */}
+              <div>
+                <label className="font-label text-[10px] uppercase tracking-widest text-slate-400 block mb-1.5">
+                  Lead&apos;s Phone Number
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-500 text-base">person</span>
+                  <input
+                    type="tel"
+                    value={callLeadPhone}
+                    onChange={(e) => setCallLeadPhone(e.target.value)}
+                    placeholder="+1 (417) 555-0100"
+                    autoFocus
+                    className="w-full bg-surface-container border border-white/8 rounded-xl pl-9 pr-4 py-3 font-label text-sm text-on-surface placeholder-slate-600 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/30 transition-all"
+                  />
+                </div>
+                {!callLeadPhone && (
+                  <p className="font-label text-[10px] text-amber-500/80 mt-1">Required — enter the number to dial</p>
+                )}
+              </div>
+
+              {/* Agent Phone */}
+              <div>
+                <label className="font-label text-[10px] uppercase tracking-widest text-slate-400 block mb-1.5">
+                  Your Callback Number <span className="text-slate-600 normal-case">(your phone rings first)</span>
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-500 text-base">smartphone</span>
+                  <input
+                    type="tel"
+                    value={callAgentPhone}
+                    onChange={(e) => setCallAgentPhone(e.target.value)}
+                    placeholder="+1 (417) 555-0000"
+                    className="w-full bg-surface-container border border-white/8 rounded-xl pl-9 pr-4 py-3 font-label text-sm text-on-surface placeholder-slate-600 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/30 transition-all"
+                  />
+                </div>
+                {!callAgentPhone && (
+                  <p className="font-label text-[10px] text-slate-600 mt-1">Optional — set in Settings to save permanently</p>
+                )}
+              </div>
+
+              {/* How it works */}
+              <div className="bg-surface-container rounded-xl p-3">
+                <ol className="font-label text-[10px] text-slate-500 space-y-1 list-decimal list-inside">
+                  <li>Your phone rings first</li>
+                  <li>Answer → War Room bridges you to {lead.name}</li>
+                  <li>Call is recorded + AI extracts intel</li>
+                </ol>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="px-6 pb-6 grid grid-cols-2 gap-3">
+              <button
+                onClick={() => setShowCallDialog(false)}
+                className="py-3 rounded-xl font-headline font-bold text-sm bg-surface-container text-slate-400 hover:text-on-surface hover:bg-surface-container-high transition-colors active:scale-95"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleCall}
+                disabled={!callLeadPhone.trim() || callLoading}
+                className="py-3 rounded-xl font-headline font-bold text-sm text-white flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-40"
+                style={{ background: isCritical ? '#dc2626' : 'linear-gradient(135deg, #10b981, #4edea3)' }}
+              >
+                <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>add_call</span>
+                {callLoading ? 'Connecting…' : 'Call Now'}
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -296,7 +412,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
             </p>
           </div>
           <button
-            onClick={handleCall}
+            onClick={openCallDialog}
             className="px-3 py-1.5 bg-red-500 text-white rounded-lg font-label text-xs font-bold uppercase shrink-0 active:scale-95"
           >
             CALL NOW
@@ -494,7 +610,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
               </div>
               <div className="mt-4 grid grid-cols-2 gap-3">
                 <button
-                  onClick={handleCall}
+                  onClick={openCallDialog}
                   disabled={callLoading}
                   className="py-3 rounded-lg font-headline font-bold text-sm active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60 bg-surface-container-highest text-primary"
                 >
@@ -617,7 +733,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
 
           {/* Primary CTAs */}
           <button
-            onClick={handleCall}
+            onClick={openCallDialog}
             disabled={callLoading}
             className={`w-full py-4 rounded-xl font-headline font-bold flex items-center justify-center gap-3 shadow-[0_10px_30px_rgba(16,185,129,0.2)] active:scale-95 transition-transform disabled:opacity-60 ${
               isCritical ? 'animate-pulse' : ''

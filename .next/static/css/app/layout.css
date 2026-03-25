@@ -760,6 +760,9 @@ body{
 .h-7{
   height: 1.75rem;
 }
+.h-8{
+  height: 2rem;
+}
 .h-9{
   height: 2.25rem;
 }
@@ -820,6 +823,9 @@ body{
 .w-72{
   width: 18rem;
 }
+.w-8{
+  width: 2rem;
+}
 .w-9{
   width: 2.25rem;
 }
@@ -834,6 +840,9 @@ body{
 }
 .max-w-md{
   max-width: 28rem;
+}
+.max-w-sm{
+  max-width: 24rem;
 }
 .flex-1{
   flex: 1 1 0%;
@@ -1158,6 +1167,9 @@ body{
 .border-transparent{
   border-color: transparent;
 }
+.border-white\/10{
+  border-color: rgb(255 255 255 / 0.1);
+}
 .border-white\/5{
   border-color: rgb(255 255 255 / 0.05);
 }
@@ -1167,6 +1179,10 @@ body{
 .border-t-primary{
   --tw-border-opacity: 1;
   border-top-color: rgb(78 222 163 / var(--tw-border-opacity, 1));
+}
+.bg-\[\#131929\]{
+  --tw-bg-opacity: 1;
+  background-color: rgb(19 25 41 / var(--tw-bg-opacity, 1));
 }
 .bg-amber-400\/10{
   background-color: rgb(251 191 36 / 0.1);
@@ -1448,6 +1464,9 @@ body{
 .pl-8{
   padding-left: 2rem;
 }
+.pl-9{
+  padding-left: 2.25rem;
+}
 .pr-1{
   padding-right: 0.25rem;
 }
@@ -1559,6 +1578,9 @@ body{
 .capitalize{
   text-transform: capitalize;
 }
+.normal-case{
+  text-transform: none;
+}
 .italic{
   font-style: italic;
 }
@@ -1599,6 +1621,9 @@ body{
 .text-amber-400{
   --tw-text-opacity: 1;
   color: rgb(251 191 36 / var(--tw-text-opacity, 1));
+}
+.text-amber-500\/80{
+  color: rgb(245 158 11 / 0.8);
 }
 .text-on-background{
   --tw-text-opacity: 1;
