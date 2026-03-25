@@ -1,5 +1,6 @@
 {
   "/page": "app/page.js",
+  "/api/voice/bridge-lead/route": "app/api/voice/bridge-lead/route.js",
   "/api/leads/risk/route": "app/api/leads/risk/route.js",
   "/api/settings/route": "app/api/settings/route.js",
   "/api/leads/route": "app/api/leads/route.js",

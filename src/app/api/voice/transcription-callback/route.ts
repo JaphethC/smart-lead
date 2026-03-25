@@ -4,12 +4,13 @@
  * Called by Twilio when a call recording or transcription is ready.
  *
  * Handles two callback types (via ?type= query param):
- *   - "transcript" — text of the conversation → send to AI → update lead memory
- *   - "recording"  — recording metadata (URL, duration) → log for reference
+ *   - "recording"  — recording metadata → requests Twilio transcription
+ *   - "transcript" — transcription text → AI extraction → update lead memory
  *
- * The AI analysis uses the full PersonaEngine which extracts:
- *   Budget, Intent, Urgency, Property Preferences, Neighborhoods,
- *   Sentiment, and IMPLICIT signals (price sensitivity, hesitation, etc.)
+ * Flow: recording completed → Twilio calls this with type=recording
+ *       → we call Twilio API to request transcription
+ *       → Twilio transcribes and calls this with type=transcript
+ *       → AI extracts intelligence → updates context_memory
  */
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -28,24 +29,30 @@ export async function POST(req: NextRequest) {
     let transcriptText = ''
     let recordingUrl = ''
     let recordingDuration = ''
+    let recordingSid = ''
 
     if (contentType.includes('application/json')) {
       const json = await req.json()
       transcriptText = json.TranscriptionText || json.transcription || json.text || ''
       recordingUrl = json.RecordingUrl || ''
       recordingDuration = String(json.RecordingDuration || '')
+      recordingSid = json.RecordingSid || ''
     } else {
       const formData = await req.formData()
       transcriptText = String(formData.get('TranscriptionText') || formData.get('transcription') || '')
       recordingUrl = String(formData.get('RecordingUrl') || '')
       recordingDuration = String(formData.get('RecordingDuration') || '')
+      recordingSid = String(formData.get('RecordingSid') || '')
     }
 
-    // Recording-only callback — log the URL and return
+    // ── Recording callback: log for reference ────────────────────────────────
+    // Transcription is handled automatically by the Conference (transcribe="true"
+    // on the <Conference> verb fires transcribeCallback when the call ends).
     if (callbackType === 'recording') {
+      const durationSecs = parseInt(recordingDuration || '0', 10)
       console.log(
-        `[voice/transcription-callback] Recording ready for lead ${leadId}` +
-        (recordingUrl ? ` — ${recordingUrl} (${recordingDuration}s)` : '')
+        `[voice/transcription-callback] Conference recording ready for lead ${leadId}` +
+        ` — ${recordingSid} (${durationSecs}s)`
       )
       return NextResponse.json({ received: true, type: 'recording' })
     }

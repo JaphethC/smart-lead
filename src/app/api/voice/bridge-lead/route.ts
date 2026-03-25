@@ -2,13 +2,15 @@
  * /api/voice/bridge-lead
  * ───────────────────────
  * TwiML webhook called by Twilio when the Agent answers their phone.
- * Returns <Dial> TwiML that connects (bridges) the Agent to the Lead.
  *
- * Recording: dual-channel (channel 0 = agent, channel 1 = lead)
- * When recording completes, Twilio calls recordingStatusCallback with RecordingUrl.
+ * Uses a Conference room so BOTH parties join and the recording
+ * gets automatic transcription (only Conference recordings support transcribe=true).
  *
- * NOTE: <Dial> does NOT support transcribe/transcribeCallback.
- * Transcription is handled via the recording callback.
+ * Flow:
+ *   1. bridge-lead fires when agent picks up
+ *   2. We immediately dial the lead into the same Conference via REST API
+ *   3. Return TwiML connecting the agent to the Conference (with recording + transcription)
+ *   4. When the call ends, Twilio fires transcribeCallback with the transcript text
  */
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -28,8 +30,6 @@ async function handleBridge(req: NextRequest): Promise<NextResponse> {
   const { searchParams } = new URL(req.url)
   const leadNumber = searchParams.get('leadNumber') || ''
   const leadId = searchParams.get('leadId') || ''
-
-  // Escape lead name for safe use inside XML text content
   const leadName = (searchParams.get('leadName') || 'the lead')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -39,27 +39,65 @@ async function handleBridge(req: NextRequest): Promise<NextResponse> {
     ? `https://${process.env.REPLIT_DEV_DOMAIN}`
     : process.env.NEXT_PUBLIC_APP_URL || ''
 
-  // Build callback URL and XML-escape the & separating query params
-  const recordingCallback = xmlAttr(
-    `${appDomain}/api/voice/transcription-callback?leadId=${encodeURIComponent(leadId)}&type=recording`
+  // Unique conference room name for this bridge session
+  const conferenceName = `warroom-${leadId}-${Date.now()}`
+
+  // Callback URLs (XML-safe for embedding in attributes)
+  const transcriptCallback = xmlAttr(
+    `${appDomain}/api/voice/transcription-callback?leadId=${encodeURIComponent(leadId)}&type=transcript`
   )
 
   if (!leadNumber) {
     const twiml = `<?xml version="1.0" encoding="UTF-8"?><Response>
-  <Say voice="Polly.Joanna">Error: no lead number was provided. Disconnecting.</Say>
+  <Say voice="Polly.Joanna">Error: no lead number provided. Disconnecting.</Say>
   <Hangup/>
 </Response>`
-    return new NextResponse(twiml, {
-      headers: { 'Content-Type': 'text/xml; charset=utf-8' },
-    })
+    return new NextResponse(twiml, { headers: { 'Content-Type': 'text/xml; charset=utf-8' } })
   }
 
-  // Valid <Dial> recording attributes only — transcribe/transcribeCallback
-  // are <Record> attributes and will cause Twilio error 12100 if placed here.
+  // ── Dial the lead into the same conference via Twilio REST API ──────────────
+  const accountSid = process.env.TWILIO_ACCOUNT_SID
+  const authToken = process.env.TWILIO_AUTH_TOKEN
+  const fromNumber = process.env.TWILIO_PHONE_NUMBER
+
+  if (accountSid && authToken && fromNumber) {
+    // Lead TwiML: join the conference, end the conference when they hang up
+    const leadTwiml = `<?xml version="1.0" encoding="UTF-8"?><Response><Dial><Conference startConferenceOnEnter="true" endConferenceOnExit="true">${conferenceName}</Conference></Dial></Response>`
+
+    try {
+      const twilioUrl = `https://api.twilio.com/2010-04-01/Accounts/${accountSid}/Calls.json`
+      const resp = await fetch(twilioUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${accountSid}:${authToken}`).toString('base64')}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          To: leadNumber,
+          From: fromNumber,
+          Twiml: leadTwiml,
+        }).toString(),
+      })
+      if (resp.ok) {
+        const data = await resp.json()
+        console.log(`[bridge-lead] Lead call initiated: ${data.sid}`)
+      } else {
+        const err = await resp.text()
+        console.warn(`[bridge-lead] Failed to call lead (${resp.status}): ${err}`)
+      }
+    } catch (err) {
+      console.error('[bridge-lead] Error calling lead:', err)
+    }
+  } else {
+    console.warn('[bridge-lead] Twilio credentials missing — cannot dial lead')
+  }
+
+  // ── Agent TwiML: join the conference with recording + transcription ─────────
+  // Conference transcription only fires when the conference ends.
   const twiml = `<?xml version="1.0" encoding="UTF-8"?><Response>
-  <Say voice="Polly.Joanna" language="en-US">War Room connecting you to ${leadName} now.</Say>
-  <Dial record="record-from-answer" recordingChannels="dual" recordingStatusCallback="${recordingCallback}" recordingStatusCallbackEvent="completed" recordingStatusCallbackMethod="POST">
-    <Number>${leadNumber}</Number>
+  <Say voice="Polly.Joanna" language="en-US">War Room connecting you to ${leadName} now. Please wait.</Say>
+  <Dial>
+    <Conference startConferenceOnEnter="true" endConferenceOnExit="false" record="record-from-start" transcribe="true" transcribeCallback="${transcriptCallback}">${conferenceName}</Conference>
   </Dial>
 </Response>`
 
