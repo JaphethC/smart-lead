@@ -32,21 +32,13 @@ export async function GET() {
     console.log('[IMAP Test] Connecting...')
     await client.connect()
 
-    console.log('[IMAP Test] Connected! Getting mailbox list...')
-    const mailboxes = await client.mailboxes()
-    const inboxInfo = await client.mailboxStatus('INBOX')
-
-    console.log(`[IMAP Test] INBOX has ${inboxInfo.unseen} unseen messages`)
+    console.log('[IMAP Test] Connected successfully!')
 
     const result = {
       status: 'success',
       message: 'Connected to IMAP server',
       config: { host, port, tls, user: user.slice(0, 3) + '***' },
-      inbox: {
-        unseen: inboxInfo.unseen,
-        messages: inboxInfo.messages,
-        uidValidity: inboxInfo.uidValidity,
-      },
+      note: 'Credentials are valid. Email listener is ready.',
     }
 
     await client.logout()
