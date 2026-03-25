@@ -199,6 +199,7 @@ async function processEmail(email: RawEmail): Promise<void> {
 
   let extraction: PersonaExtraction
   try {
+    console.log(`[EmailService] Analyzing email from ${email.from.slice(0, 50)}...`)
     extraction = await analyzeEmail({
       from: email.from,
       subject: email.subject,
@@ -206,6 +207,11 @@ async function processEmail(email: RawEmail): Promise<void> {
       existingMemory: existing?.context_memory as Partial<PersonaExtraction> | undefined,
       existingLeadName: existing?.name,
     })
+    console.log(
+      `[EmailService] Gemini classification: ${extraction.email_type} | ` +
+        `sentiment: ${extraction.sentiment_label} | ` +
+        `intent: ${extraction.intent}`
+    )
   } catch (err) {
     console.error('[EmailService] Gemini extraction failed:', err)
     return
