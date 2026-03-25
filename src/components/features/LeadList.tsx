@@ -15,7 +15,8 @@ export default function LeadList({ selectedId, onSelect }: LeadListProps) {
     fetch('/api/leads')
       .then((r) => r.json())
       .then((data) => {
-        console.log('[LeadList] Fetched leads:', data?.length, 'leads')
+        console.log('[LeadList] Fetched leads:', data?.length, 'total')
+        console.log('[LeadList] Lead names:', data?.map((l: Lead) => l.name))
         setLeads(data || [])
         setLoading(false)
       })
