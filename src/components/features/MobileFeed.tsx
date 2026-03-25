@@ -146,8 +146,9 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text }),
       })
-      showToast('Note saved')
+      showToast('Note saved — AI analyzing…')
       setNoteText('')
+      onRefresh()
     } catch {
       showToast('Failed to save note')
     }

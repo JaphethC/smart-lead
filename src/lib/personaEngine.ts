@@ -205,22 +205,55 @@ export function mergeIntoMemory(
 
 // ─── Note Analysis ────────────────────────────────────────────────────────────
 
+const NOTE_SCHEMA = `{
+  "property_interest": "specific address or area mentioned in the note, or null",
+  "intent": "buying | selling | renting | investing | null",
+  "budget": "price range or budget mentioned in note, or null",
+  "urgency": "timeline or urgency phrase mentioned, or null",
+  "financing_status": "pre-approved | seeking-financing | cash | null",
+  "neighborhoods": ["any Springfield MO neighborhood names mentioned"],
+  "specific_needs": ["property features or must-haves mentioned"],
+  "facts": ["key facts learned: family size, pets, employer, motivations, concerns"],
+  "memory_nuggets": ["personal details for rapport: kids names, pets, hobbies, life events"],
+  "suggested_tips": ["2-3 specific, actionable next steps based on this note"],
+  "strategy_tip": "ONE hyper-specific immediate next action the agent should take, or null"
+}`
+
 /**
- * Analyzes an agent-added note and generates relevant AI tips to merge into context memory
+ * Analyzes an agent-added note and extracts full lead intelligence to merge into context memory.
+ * Returns a full PersonaExtraction-compatible object so mergeIntoMemory can be used directly.
  */
 export async function analyzeAgentNote(
   noteText: string,
   leadName?: string,
   existingMemory?: Record<string, unknown>
-): Promise<{ suggested_tips: string[] }> {
+): Promise<Partial<PersonaExtraction>> {
+  const empty: Partial<PersonaExtraction> = {
+    suggested_tips: [],
+    facts: [],
+    neighborhoods: [],
+    specific_needs: [],
+    memory_nuggets: [],
+    strategy_tip: null,
+    property_interest: null,
+    intent: null,
+    budget: null,
+    urgency: null,
+    financing_status: null,
+  }
+
   try {
     const model = getGemini()
-    
+
     const existingContext = existingMemory
-      ? `\n\nExisting lead context:\n${JSON.stringify(
+      ? `\n\nALREADY KNOWN (do not repeat, only extract NEW info from the note):\n${JSON.stringify(
           {
-            facts: existingMemory.facts,
+            budget: existingMemory.budget,
+            intent: existingMemory.intent,
+            urgency: existingMemory.urgency,
+            property_interest: existingMemory.property_interest,
             neighborhoods: existingMemory.neighborhoods,
+            facts: existingMemory.facts,
             specific_needs: existingMemory.specific_needs,
             memory_nuggets: existingMemory.memory_nuggets,
           },
@@ -229,33 +262,41 @@ export async function analyzeAgentNote(
         )}`
       : ''
 
-    const prompt = `You are a Real Estate CRM Intelligence Engine. An agent has just added a note about a lead.
-Analyze this note and generate 2-3 specific, actionable tips the agent should consider for next steps.
-Tips should be concrete talking points, property suggestions, or follow-up strategies.
+    const prompt = `You are a Real Estate CRM Intelligence Engine for the Springfield, MO market.
+An agent has added a handwritten note about a lead. Extract ALL intelligence from this note.
 
-LEAD: ${leadName || 'Unknown'}
+LEAD NAME: ${leadName || 'Unknown'}
 AGENT NOTE:
 ${noteText}
 ${existingContext}
 
-Return ONLY a valid JSON object with this exact structure (no markdown):
-{
-  "suggested_tips": ["tip 1", "tip 2", "tip 3"]
-}`
+Return ONLY a valid JSON object matching this exact schema (no markdown, no explanation):
+${NOTE_SCHEMA}`
 
     const result = await model.generateContent(prompt)
     const text = result.response.text().trim()
-    try {
-      const response = JSON.parse(text)
-      return {
-        suggested_tips: Array.isArray(response.suggested_tips) ? response.suggested_tips : [],
-      }
-    } catch {
-      console.warn('[PersonaEngine] Failed to parse note analysis response')
-      return { suggested_tips: [] }
+    const cleaned = text
+      .replace(/^```json\s*/i, '')
+      .replace(/^```\s*/i, '')
+      .replace(/```\s*$/i, '')
+      .trim()
+
+    const p = JSON.parse(cleaned)
+    return {
+      property_interest: p.property_interest ?? null,
+      intent: p.intent ?? null,
+      budget: p.budget ?? null,
+      urgency: p.urgency ?? null,
+      financing_status: p.financing_status ?? null,
+      neighborhoods: Array.isArray(p.neighborhoods) ? p.neighborhoods : [],
+      specific_needs: Array.isArray(p.specific_needs) ? p.specific_needs : [],
+      facts: Array.isArray(p.facts) ? p.facts : [],
+      memory_nuggets: Array.isArray(p.memory_nuggets) ? p.memory_nuggets : [],
+      suggested_tips: Array.isArray(p.suggested_tips) ? p.suggested_tips : [],
+      strategy_tip: p.strategy_tip ?? null,
     }
   } catch (err) {
     console.warn('[PersonaEngine] Failed to analyze note:', err instanceof Error ? err.message : 'unknown error')
-    return { suggested_tips: [] }
+    return empty
   }
 }

@@ -106,7 +106,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text }),
       })
-      showToast('Note saved to memory')
+      showToast('Note saved — AI analyzing…')
       setNoteText('')
     } catch {
       showToast('Failed to save note')
