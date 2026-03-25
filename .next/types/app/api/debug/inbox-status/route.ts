@@ -1,8 +1,8 @@
-// File: /home/runner/workspace/src/app/api/demo/inject/route.ts
-import * as entry from '../../../../../../src/app/api/demo/inject/route.js'
+// File: /home/runner/workspace/src/app/api/debug/inbox-status/route.ts
+import * as entry from '../../../../../../src/app/api/debug/inbox-status/route.js'
 import type { NextRequest } from 'next/server.js'
 
-type TEntry = typeof import('../../../../../../src/app/api/demo/inject/route.js')
+type TEntry = typeof import('../../../../../../src/app/api/debug/inbox-status/route.js')
 
 // Check that the entry is a valid entry
 checkFields<Diff<{

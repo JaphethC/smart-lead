@@ -62,8 +62,18 @@ async function fetchUnseenEmails(): Promise<RawEmail[]> {
     const lock = await client.getMailboxLock('INBOX')
 
     try {
-      // Search for all UNSEEN messages
-      const uids = await client.search({ seen: false })
+      // Search for UNSEEN messages first, but also check recent emails in case Gmail marks them as seen
+      const unseenUids = await client.search({ seen: false })
+      // Also get the last 50 emails to catch recently-received ones that might be marked seen
+      const allUids = await client.search({ all: true })
+      const recentUids = allUids.slice(-50)
+      
+      // Combine: prioritize unseen, but include recent emails
+      const uidSet = new Set([...unseenUids, ...recentUids])
+      const uids = Array.from(uidSet).sort((a, b) => b - a)
+
+      console.log(`[EmailService] INBOX check: ${allUids.length} total, ${unseenUids.length} unseen, processing ${uids.length} recent`)
+
       if (uids.length === 0) return []
 
       for await (const msg of client.fetch(uids, { envelope: true, source: true })) {
@@ -247,6 +257,18 @@ async function processEmail(email: RawEmail): Promise<void> {
   }
 }
 
+// ─── Processed Cache & Helpers ────────────────────────────────────────────
+
+const processedEmails = new Set<string>()
+
+function getEmailHash(from: string, subject: string, body: string): string {
+  const crypto = require('crypto')
+  return crypto
+    .createHash('md5')
+    .update(`${from}|${subject}|${body.slice(0, 100)}`)
+    .digest('hex')
+}
+
 // ─── Polling Loop ─────────────────────────────────────────────────────────────
 
 async function pollInbox(): Promise<void> {
@@ -257,8 +279,6 @@ async function pollInbox(): Promise<void> {
     return
   }
 
-  console.log('[EmailService] Polling inbox for unseen messages…')
-
   let emails: RawEmail[] = []
   try {
     emails = await fetchUnseenEmails()
@@ -268,12 +288,17 @@ async function pollInbox(): Promise<void> {
   }
 
   if (emails.length === 0) {
-    console.log('[EmailService] No new messages.')
     return
   }
 
-  console.log(`[EmailService] Found ${emails.length} unseen message(s) — processing…`)
+  console.log(`[EmailService] Processing ${emails.length} message(s)…`)
   for (const email of emails) {
+    const hash = getEmailHash(email.from, email.subject, email.body)
+    if (processedEmails.has(hash)) {
+      console.log(`[EmailService] Skipping already-processed: "${email.subject.slice(0, 40)}"`)
+      continue
+    }
+    processedEmails.add(hash)
     await processEmail(email)
   }
 }

@@ -3,6 +3,5 @@
   "/api/settings/route": "app/api/settings/route.js",
   "/api/leads/[id]/memory/route": "app/api/leads/[id]/memory/route.js",
   "/api/leads/[id]/stream/route": "app/api/leads/[id]/stream/route.js",
-  "/api/debug/poll-inbox/route": "app/api/debug/poll-inbox/route.js",
-  "/api/demo/inject/route": "app/api/demo/inject/route.js"
+  "/api/debug/inbox-status/route": "app/api/debug/inbox-status/route.js"
 }
