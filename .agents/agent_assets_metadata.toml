@@ -1,0 +1,8 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "AoNmEFKNbbOiJN_5DNc5M"
+uri = "file://PROJECT_OVERVIEW.md"
+type = "text"
+title = "Smart Lead — Project Overview for Judges"

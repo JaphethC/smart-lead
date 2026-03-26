@@ -23,12 +23,13 @@ function ElapsedTimer({ createdAt }: { createdAt?: string }) {
     return Math.floor((Date.now() - new Date(createdAt).getTime()) / 1000)
   })
 
-  if (typeof window !== 'undefined') {
-    setTimeout(() => {
-      if (!createdAt) return
+  useEffect(() => {
+    if (!createdAt) return
+    const id = setInterval(() => {
       setElapsed(Math.floor((Date.now() - new Date(createdAt).getTime()) / 1000))
     }, 1000)
-  }
+    return () => clearInterval(id)
+  }, [createdAt])
 
   const mins = Math.floor(elapsed / 60)
   const secs = elapsed % 60
