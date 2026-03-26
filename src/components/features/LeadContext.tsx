@@ -284,7 +284,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
                 <label className="font-label text-[10px] uppercase tracking-widest text-slate-400 block mb-1.5">
                   Lead&apos;s Phone Number
                 </label>
-                <div className="relative">
+                <div className="relative" onClick={(e) => e.stopPropagation()}>
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-500 text-base">person</span>
                   <input
                     type="tel"
@@ -305,7 +305,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
                 <label className="font-label text-[10px] uppercase tracking-widest text-slate-400 block mb-1.5">
                   Your Callback Number <span className="text-slate-600 normal-case">(your phone rings first)</span>
                 </label>
-                <div className="relative">
+                <div className="relative" onClick={(e) => e.stopPropagation()}>
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-500 text-base">smartphone</span>
                   <input
                     type="tel"
