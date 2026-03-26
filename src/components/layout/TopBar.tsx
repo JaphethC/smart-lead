@@ -12,9 +12,10 @@ interface RiskData {
 interface TopBarProps {
   title?: string
   badge?: string
+  onBackToDashboard?: () => void
 }
 
-export default function TopBar({ title = 'Activity Pulse', badge = 'LIVE FEED' }: TopBarProps) {
+export default function TopBar({ title = 'Activity Pulse', badge = 'LIVE FEED', onBackToDashboard }: TopBarProps) {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [risk, setRisk] = useState<RiskData | null>(null)
   const [syncing, setSyncing] = useState(false)
@@ -53,6 +54,15 @@ export default function TopBar({ title = 'Activity Pulse', badge = 'LIVE FEED' }
     <>
       <header className="sticky top-0 z-30 flex justify-between items-center w-full px-6 lg:px-8 h-16 bg-background border-b border-outline-variant/10">
         <div className="flex items-center gap-4">
+          {onBackToDashboard && (
+            <button
+              onClick={onBackToDashboard}
+              title="Back to Dashboard"
+              className="text-slate-500 hover:text-primary hover:bg-surface-container-highest p-2 rounded-full transition-colors active:scale-95 duration-100"
+            >
+              <span className="material-symbols-outlined">arrow_back</span>
+            </button>
+          )}
           <h1 className="font-headline tracking-tight font-bold uppercase text-on-surface">
             {title}
           </h1>
