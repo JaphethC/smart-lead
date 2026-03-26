@@ -531,6 +531,9 @@ body{
 .visible{
   visibility: visible;
 }
+.\!visible{
+  visibility: visible !important;
+}
 .invisible{
   visibility: hidden;
 }
@@ -1606,6 +1609,9 @@ body{
 }
 .pt-6{
   padding-top: 1.5rem;
+}
+.pb-2{
+  padding-bottom: 0.5rem;
 }
 .text-left{
   text-align: left;
