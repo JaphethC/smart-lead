@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { Lead } from '@/lib/leads'
 import { useLeadMemory, useSettings, useAgentPhone } from '@/lib/useLeadMemory'
+import EmailPreviewDialog from '@/components/features/EmailPreviewDialog'
 
 // ── Phone formatter ────────────────────────────────────────────────────────────
 function formatPhoneNumber(phone: string): string {
@@ -37,7 +38,7 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
   const agentPhone = useAgentPhone()
   const settings = useSettings()
   const [callLoading, setCallLoading] = useState(false)
-  const [emailLoading, setEmailLoading] = useState(false)
+  const [showEmailPreview, setShowEmailPreview] = useState(false)
   const [contactMethod, setContactMethod] = useState('in-person')
   const [contactNote, setContactNote] = useState('')
   const [contactLoading, setContactLoading] = useState(false)
@@ -136,26 +137,14 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
     setCallLoading(false)
   }
 
-  const handleEmail = async () => {
-    setEmailLoading(true)
-    try {
-      const res = await fetch('/api/email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ to: lead.email, name: lead.name, subject: `Intelligence Brief — ${lead.name}`, message: `Hi ${lead.name},\n\nFollowing up on your inquiry.\n\nBest,\nLead Agent` }),
-      })
-      const data = await res.json()
-      if (res.ok) {
-        showToast(`Email sent to ${lead.name}`)
-        await fetch(`/api/leads/${lead.id}/contact`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method: 'email' }) })
-        onRefresh()
-      } else {
-        showToast(data.error || 'Email failed')
-      }
-    } catch {
-      showToast('Email failed')
-    }
-    setEmailLoading(false)
+  const handleEmail = () => {
+    setShowEmailPreview(true)
+  }
+
+  const handleEmailSent = async () => {
+    showToast(`Email sent to ${lead.name}`)
+    await fetch(`/api/leads/${lead.id}/contact`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ method: 'email' }) })
+    onRefresh()
   }
 
   const handleLogContact = async () => {
@@ -610,6 +599,14 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
             </div>
           )}
 
+          <EmailPreviewDialog
+            open={showEmailPreview}
+            lead={lead}
+            memory={memory}
+            onClose={() => setShowEmailPreview(false)}
+            onSent={handleEmailSent}
+          />
+
           {tab === 'actions' && (
             <>
               {/* Primary CTAs */}
@@ -624,11 +621,10 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
               </button>
               <button
                 onClick={handleEmail}
-                disabled={emailLoading}
-                className="w-full py-3.5 rounded-xl font-headline font-bold text-sm flex items-center justify-center gap-2 bg-surface-container-highest text-primary active:scale-95 transition-all disabled:opacity-60"
+                className="w-full py-3.5 rounded-xl font-headline font-bold text-sm flex items-center justify-center gap-2 bg-surface-container-highest text-primary active:scale-95 transition-all"
               >
                 <span className="material-symbols-outlined">mail</span>
-                {emailLoading ? 'SENDING…' : lead.isStale ? 'SEND VALUE-ADDED EMAIL' : 'SEND INTELLIGENCE BRIEF'}
+                {lead.isStale ? 'SEND VALUE-ADDED EMAIL' : 'SEND INTELLIGENCE BRIEF'}
               </button>
 
               {/* Log Manual Contact */}

@@ -2,6 +2,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { Lead } from '@/lib/leads'
 import { useLeadMemory, useAgentPhone, useSettings } from '@/lib/useLeadMemory'
+import EmailPreviewDialog from '@/components/features/EmailPreviewDialog'
 
 interface LeadContextProps {
   lead: Lead
@@ -40,7 +41,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const settings = useSettings()
   const [activeTab, setActiveTab] = useState<Tab>('overview')
   const [callLoading, setCallLoading] = useState(false)
-  const [emailLoading, setEmailLoading] = useState(false)
+  const [showEmailPreview, setShowEmailPreview] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const [contactMethod, setContactMethod] = useState<string>('in-person')
   const [contactNote, setContactNote] = useState('')
@@ -184,36 +185,13 @@ export default function LeadContext({ lead }: LeadContextProps) {
     setCallLoading(false)
   }
 
-  const handleEmail = async () => {
-    setEmailLoading(true)
-    try {
-      const valueScript = lead.isStale && memory.budget
-        ? `Hi ${lead.name},\n\nI wanted to reach out because a new listing just came up in ${memory.neighborhoods?.[0] || lead.location || 'your area'} that fits your budget of ${memory.budget}. This is an off-market opportunity I thought you'd want to know about first.\n\nBest regards,\nLead Agent`
-        : `Hi ${lead.name},\n\nWe have an exclusive off-market opportunity that aligns with your criteria.\n\nBest regards,\nLead Agent`
+  const handleEmail = () => {
+    setShowEmailPreview(true)
+  }
 
-      const res = await fetch('/api/email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to: lead.email,
-          name: lead.name,
-          subject: lead.isStale
-            ? `New Listing Alert — ${memory.neighborhoods?.[0] || lead.location || 'Your Area'}`
-            : `Intelligence Brief — ${lead.name}`,
-          message: valueScript,
-        }),
-      })
-      const data = await res.json()
-      if (res.ok) {
-        showToast(`Email sent to ${lead.name}`)
-        await recordContact()
-      } else {
-        showToast(data.error || 'Email failed')
-      }
-    } catch {
-      showToast('Email failed — check Gmail credentials')
-    }
-    setEmailLoading(false)
+  const handleEmailSent = async () => {
+    showToast(`Email sent to ${lead.name}`)
+    await recordContact()
   }
 
   async function handleRefreshIntel() {
@@ -393,6 +371,15 @@ export default function LeadContext({ lead }: LeadContextProps) {
           </div>
         </div>
       )}
+
+      {/* Email Preview Dialog */}
+      <EmailPreviewDialog
+        open={showEmailPreview}
+        lead={lead}
+        memory={memory}
+        onClose={() => setShowEmailPreview(false)}
+        onSent={handleEmailSent}
+      />
 
       {/* Lead Header */}
       <header className="p-6 lg:p-8 flex justify-between items-center bg-surface-container-low/30 backdrop-blur-md border-b border-outline-variant/10 shrink-0">
@@ -811,8 +798,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
                 </button>
                 <button
                   onClick={handleEmail}
-                  disabled={emailLoading}
-                  className={`py-3 rounded-lg font-headline font-bold text-sm shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60 ${
+                  className={`py-3 rounded-lg font-headline font-bold text-sm shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2 ${
                     lead.isStale
                       ? 'bg-orange-500 text-white'
                       : 'text-on-primary'
@@ -820,7 +806,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
                   style={!lead.isStale ? { background: 'linear-gradient(135deg, #10b981, #4edea3)' } : {}}
                 >
                   <span className="material-symbols-outlined text-sm">mail</span>
-                  {emailLoading ? 'Sending…' : lead.isStale ? 'Re-Engage' : 'Email'}
+                  {lead.isStale ? 'Re-Engage' : 'Email'}
                 </button>
               </div>
             </div>
@@ -956,11 +942,10 @@ export default function LeadContext({ lead }: LeadContextProps) {
 
           <button
             onClick={handleEmail}
-            disabled={emailLoading}
-            className="w-full py-3 rounded-xl font-headline font-bold flex items-center justify-center gap-3 bg-surface-container-highest text-primary hover:bg-surface-container-high transition-colors active:scale-95 disabled:opacity-60"
+            className="w-full py-3 rounded-xl font-headline font-bold flex items-center justify-center gap-3 bg-surface-container-highest text-primary hover:bg-surface-container-high transition-colors active:scale-95"
           >
             <span className="material-symbols-outlined">mail</span>
-            {emailLoading ? 'SENDING…' : lead.isStale ? 'SEND VALUE-ADDED EMAIL' : 'SEND INTELLIGENCE BRIEF'}
+            {lead.isStale ? 'SEND VALUE-ADDED EMAIL' : 'SEND INTELLIGENCE BRIEF'}
           </button>
 
           {/* ── Log Manual Contact ── */}
