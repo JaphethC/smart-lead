@@ -7,13 +7,18 @@ export interface AgentNote {
   timestamp: string
 }
 
+export interface TranscriptRecord {
+  text: string
+  timestamp: string
+}
+
 export interface ContextMemory {
   facts: string[]
   budget: string | null
   neighborhoods: string[]
   specific_needs: string[]
   suggested_tips: string[]
-  transcript_highlights: string[]
+  transcript_highlights: (string | TranscriptRecord)[]
   sentiment_label: 'High Intent' | 'Just Browsing' | 'Frustrated' | null
   strategy_tip: string | null
   memory_nuggets: string[]

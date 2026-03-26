@@ -195,10 +195,16 @@ export async function POST(req: NextRequest) {
 
         // Archive transcript to highlights, then clear live fields
         const existingHighlights = Array.isArray(existing.transcript_highlights)
-          ? (existing.transcript_highlights as string[])
+          ? (existing.transcript_highlights as Array<string | { text: string; timestamp: string }>)
           : []
         const updatedHighlights = fullTranscript
-          ? [...existingHighlights, fullTranscript.slice(0, 500)].slice(-10)
+          ? [
+              ...existingHighlights,
+              {
+                text: fullTranscript.slice(0, 500),
+                timestamp: new Date().toISOString(),
+              },
+            ].slice(-10)
           : existingHighlights
 
         await query(
