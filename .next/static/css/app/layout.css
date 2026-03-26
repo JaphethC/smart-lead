@@ -983,6 +983,9 @@ body{
 .justify-around{
   justify-content: space-around;
 }
+.gap-0\.5{
+  gap: 0.125rem;
+}
 .gap-1{
   gap: 0.25rem;
 }
@@ -1264,6 +1267,9 @@ body{
 .bg-orange-500{
   --tw-bg-opacity: 1;
   background-color: rgb(249 115 22 / var(--tw-bg-opacity, 1));
+}
+.bg-orange-500\/10{
+  background-color: rgb(249 115 22 / 0.1);
 }
 .bg-orange-500\/15{
   background-color: rgb(249 115 22 / 0.15);
@@ -1672,6 +1678,9 @@ body{
 .italic{
   font-style: italic;
 }
+.not-italic{
+  font-style: normal;
+}
 .leading-none{
   line-height: 1;
 }
@@ -1695,6 +1704,9 @@ body{
 }
 .tracking-\[0\.2em\]{
   letter-spacing: 0.2em;
+}
+.tracking-normal{
+  letter-spacing: 0em;
 }
 .tracking-tight{
   letter-spacing: -0.025em;
@@ -1784,6 +1796,9 @@ body{
 .text-orange-400\/60{
   color: rgb(251 146 60 / 0.6);
 }
+.text-orange-400\/80{
+  color: rgb(251 146 60 / 0.8);
+}
 .text-outline{
   --tw-text-opacity: 1;
   color: rgb(134 148 138 / var(--tw-text-opacity, 1));
@@ -1863,6 +1878,9 @@ body{
 .text-yellow-400{
   --tw-text-opacity: 1;
   color: rgb(250 204 21 / var(--tw-text-opacity, 1));
+}
+.line-through{
+  text-decoration-line: line-through;
 }
 .antialiased{
   -webkit-font-smoothing: antialiased;

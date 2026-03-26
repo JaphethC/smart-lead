@@ -18,6 +18,7 @@ import { simpleParser } from 'mailparser'
 import { Readable } from 'stream'
 import { query, queryOne } from '@/lib/db'
 import { analyzeEmail, mergeIntoMemory, type PersonaExtraction } from '@/lib/personaEngine'
+import { enrichLead, needsEnrichment } from '@/lib/localIntelEngine'
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -203,6 +204,56 @@ async function updateLeadMemory(leadId: string, memory: Record<string, unknown>)
   )
 }
 
+/**
+ * Fire-and-forget local intelligence enrichment.
+ * Runs stale fact detection + Springfield local intel in the background
+ * without blocking the email processing pipeline.
+ */
+function scheduleLocalIntelEnrichment(
+  leadId: string,
+  leadName: string,
+  memory: Record<string, unknown>
+): void {
+  const enrichedAt = memory.intel_enriched_at as string | undefined
+  if (!needsEnrichment(enrichedAt, 12)) {
+    // Enriched within 12 hours — skip
+    return
+  }
+
+  // Async fire-and-forget — do not await
+  ;(async () => {
+    try {
+      console.log(`[LocalIntel] Scheduling enrichment for: ${leadName}`)
+      const result = await enrichLead(leadName, {
+        facts: Array.isArray(memory.facts) ? (memory.facts as string[]) : [],
+        specific_needs: Array.isArray(memory.specific_needs) ? (memory.specific_needs as string[]) : [],
+        memory_nuggets: Array.isArray(memory.memory_nuggets) ? (memory.memory_nuggets as string[]) : [],
+        neighborhoods: Array.isArray(memory.neighborhoods) ? (memory.neighborhoods as string[]) : [],
+        property_interest: (memory.property_interest as string) || null,
+        urgency: (memory.urgency as string) || null,
+      })
+
+      const updatedMemory = {
+        ...memory,
+        stale_facts: result.stale_facts,
+        local_intel: result.local_intel,
+        intel_enriched_at: result.enriched_at,
+      }
+
+      await query(
+        `UPDATE leads SET context_memory = $1::jsonb, updated_at = NOW() WHERE id = $2`,
+        [JSON.stringify(updatedMemory), leadId]
+      )
+
+      console.log(
+        `[LocalIntel] ${leadName}: ${result.stale_facts.length} stale flags, ${result.local_intel.length} intel sections`
+      )
+    } catch (err) {
+      console.error(`[LocalIntel] Enrichment failed for ${leadName}:`, err)
+    }
+  })()
+}
+
 // ─── Noise Filtering ─────────────────────────────────────────────────────────
 
 const NOISE_DOMAINS = [
@@ -276,10 +327,14 @@ async function processEmail(email: RawEmail): Promise<void> {
       const merged = mergeIntoMemory(existing.context_memory || {}, extraction)
       await updateLeadMemory(existing.id, merged)
       console.log(`[EmailService] Conversation Updated (AI): ${existing.name}`)
+      // Fire-and-forget local intel enrichment (don't block email processing)
+      scheduleLocalIntelEnrichment(existing.id, existing.name, merged)
     } else {
       const initialMemory = mergeIntoMemory({}, extraction)
       const newId = await createNewLead(extraction, email.from, initialMemory)
       console.log(`[EmailService] New Lead (AI): ${extraction.lead_name || email.from} → ID: ${newId}`)
+      // Enrich new lead after creation
+      scheduleLocalIntelEnrichment(newId, extraction.lead_name || email.from.split('@')[0], initialMemory)
     }
     if (extraction.strategy_tip) console.log(`  → Strategy Tip: ${extraction.strategy_tip}`)
   } else {

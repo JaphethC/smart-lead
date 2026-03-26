@@ -226,6 +226,10 @@ export function mergeIntoMemory(
     intent: extracted.intent || existing.intent || null,
     urgency: extracted.urgency || existing.urgency || null,
     financing_status: extracted.financing_status || existing.financing_status || null,
+    // Preserve local intelligence enrichment data (set by localIntelEngine, not persona engine)
+    stale_facts: existing.stale_facts || [],
+    local_intel: existing.local_intel || [],
+    intel_enriched_at: existing.intel_enriched_at || null,
   }
 }
 

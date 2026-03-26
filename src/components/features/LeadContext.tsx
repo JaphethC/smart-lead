@@ -56,6 +56,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const [editLocation, setEditLocation] = useState(lead.location || '')
   const [contactSaving, setContactSaving] = useState(false)
   const [expandedTranscript, setExpandedTranscript] = useState<number | null>(null)
+  const [enriching, setEnriching] = useState(false)
 
   // Live transcript auto-scroll
   const transcriptRef = useRef<HTMLDivElement>(null)
@@ -208,6 +209,28 @@ export default function LeadContext({ lead }: LeadContextProps) {
     setEmailLoading(false)
   }
 
+  async function handleRefreshIntel() {
+    setEnriching(true)
+    try {
+      const res = await fetch(`/api/leads/${lead.id}/enrich`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force: true }),
+      })
+      const data = await res.json()
+      if (data.success) {
+        showToast(`Intel refreshed — ${data.stale_facts} flags, ${data.local_intel} intel sections`)
+      } else if (data.skipped) {
+        showToast('Intel is current — enriched within last 12 hours')
+      } else {
+        showToast('Refresh failed — try again')
+      }
+    } catch {
+      showToast('Refresh failed')
+    }
+    setEnriching(false)
+  }
+
   const bars = [20, 40, 60, 80, 100]
   const hasFacts = memory.facts && memory.facts.length > 0
   const hasNeeds = memory.specific_needs && memory.specific_needs.length > 0
@@ -216,6 +239,16 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const hasNeighborhoods = memory.neighborhoods && memory.neighborhoods.length > 0
   const hasNuggets = memory.memory_nuggets && memory.memory_nuggets.length > 0
   const hasStrategyTip = !!memory.strategy_tip
+  const hasLocalIntel = memory.local_intel && memory.local_intel.length > 0
+  const hasStaleFacts = memory.stale_facts && memory.stale_facts.length > 0
+
+  // Build a lookup map: fact text → stale info
+  const staleFactMap = new Map<string, { reason: string; confidence: 'likely-stale' | 'possibly-stale' }>()
+  if (hasStaleFacts) {
+    for (const sf of memory.stale_facts!) {
+      staleFactMap.set(sf.fact.toLowerCase().trim(), { reason: sf.reason, confidence: sf.confidence })
+    }
+  }
 
   const nextMove = memory.strategy_tip
     || (hasTips ? memory.suggested_tips[0] : null)
@@ -558,21 +591,50 @@ export default function LeadContext({ lead }: LeadContextProps) {
           {/* AI Intelligence — facts */}
           {hasFacts && (
             <section className="space-y-3">
-              <h3 className="font-label text-xs text-primary uppercase tracking-[0.2em] flex items-center gap-2">
-                <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>psychology</span>
-                AI Intelligence
-              </h3>
+              <div className="flex items-center justify-between">
+                <h3 className="font-label text-xs text-primary uppercase tracking-[0.2em] flex items-center gap-2">
+                  <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>psychology</span>
+                  AI Intelligence
+                </h3>
+                <button
+                  onClick={handleRefreshIntel}
+                  disabled={enriching}
+                  className="flex items-center gap-1 font-label text-[10px] uppercase tracking-wider text-slate-500 hover:text-primary transition-colors disabled:opacity-50"
+                  title="Re-run stale fact detection and local intel enrichment"
+                >
+                  <span className={`material-symbols-outlined text-sm ${enriching ? 'animate-spin' : ''}`}>refresh</span>
+                  {enriching ? 'Refreshing…' : 'Refresh Intel'}
+                </button>
+              </div>
               <div className="glass-card p-5 rounded-xl border border-primary/10">
                 <div className="flex items-center gap-2 mb-3">
                   <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">AI EXTRACTION • GEMINI</span>
+                  {hasStaleFacts && (
+                    <span className="font-label text-[10px] text-orange-400 bg-orange-500/10 border border-orange-500/20 px-2 py-0.5 rounded flex items-center gap-1">
+                      <span className="material-symbols-outlined text-xs" style={{ fontVariationSettings: "'FILL' 1" }}>warning</span>
+                      {memory.stale_facts!.length} possibly outdated
+                    </span>
+                  )}
                 </div>
                 <ul className="space-y-2">
-                  {memory.facts.slice(0, 6).map((fact, i) => (
-                    <li key={i} className="text-sm text-slate-300 flex gap-2 items-start">
-                      <span className="text-primary shrink-0 mt-0.5">•</span>
-                      <span>{fact}</span>
-                    </li>
-                  ))}
+                  {memory.facts.slice(0, 8).map((fact, i) => {
+                    const staleInfo = staleFactMap.get(fact.toLowerCase().trim())
+                    return (
+                      <li key={i} className={`text-sm flex gap-2 items-start group ${staleInfo ? 'text-orange-300/80' : 'text-slate-300'}`}>
+                        <span className={`shrink-0 mt-0.5 ${staleInfo ? 'text-orange-400' : 'text-primary'}`}>
+                          {staleInfo ? '⚠' : '•'}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <span className={staleInfo ? 'line-through opacity-60' : ''}>{fact}</span>
+                          {staleInfo && (
+                            <p className="text-[11px] text-orange-400/80 mt-0.5 not-italic">
+                              {staleInfo.confidence === 'likely-stale' ? '⚠ Likely outdated' : '? May be outdated'} — {staleInfo.reason}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    )
+                  })}
                 </ul>
               </div>
 
@@ -633,6 +695,40 @@ export default function LeadContext({ lead }: LeadContextProps) {
               </h3>
               <div className="bg-surface-container-low/40 border border-outline-variant/10 rounded-xl p-4">
                 <p className="text-sm text-slate-300 leading-relaxed">{lead.note}</p>
+              </div>
+            </section>
+          )}
+
+          {/* Local Intelligence — dog parks, schools, commute, etc. */}
+          {hasLocalIntel && (
+            <section className="space-y-3">
+              <h3 className="font-label text-xs text-slate-400 uppercase tracking-[0.2em] flex items-center gap-2">
+                <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>travel_explore</span>
+                Local Intelligence
+                <span className="ml-auto font-label text-[9px] text-slate-600 normal-case tracking-normal">Springfield, MO • Gemini</span>
+              </h3>
+              <div className="space-y-3">
+                {memory.local_intel!.map((entry, i) => (
+                  <div key={i} className="bg-surface-container-low/40 border border-outline-variant/10 rounded-xl p-4 space-y-2.5">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className="material-symbols-outlined text-primary text-sm"
+                        style={{ fontVariationSettings: "'FILL' 1" }}
+                      >
+                        {entry.icon || 'place'}
+                      </span>
+                      <p className="font-label text-[10px] uppercase tracking-widest text-primary">{entry.title}</p>
+                    </div>
+                    <ul className="space-y-1.5">
+                      {entry.items.map((item, j) => (
+                        <li key={j} className="text-xs text-slate-300 leading-relaxed flex gap-2 items-start">
+                          <span className="text-slate-600 shrink-0 mt-0.5">›</span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </div>
             </section>
           )}

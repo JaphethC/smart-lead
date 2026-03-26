@@ -3,6 +3,14 @@
 ## Overview
 A Next.js 14 PWA ("War Room") — a bespoke real estate intelligence dashboard for lead agents in Springfield, MO. Powered by a "Cognitive Core" using OpenRouter AI (google/gemini-2.5-flash) that extracts structured intelligence from inbound emails (IMAP listener) and live call transcripts (Twilio voice bridge), displaying everything in real time via SSE.
 
+## Key Features
+- **Local Intelligence Engine** (`src/lib/localIntelEngine.ts`): After each email is processed, Gemini automatically runs two analyses:
+  1. **Stale Fact Detection** — Scans lead facts for time-sensitive language (auction deadlines, countdown language, date references) and flags them with orange strikethrough warnings in the UI
+  2. **Springfield Local Intel** — Detects interest signals (dogs/pets → dog parks, kids → school districts, employer mentions → commute times) and generates hyper-local Springfield, MO intelligence cards shown in the Overview
+- Triggered automatically (fire-and-forget) after each email processed; can also be manually forced via the "Refresh Intel" button in the AI Intelligence section header
+- Results stored in `context_memory.stale_facts`, `context_memory.local_intel`, `context_memory.intel_enriched_at`
+- API route: `POST /api/leads/[id]/enrich` (with `force: true` to bypass 12-hour cache)
+
 ## Architecture
 
 ### Tech Stack

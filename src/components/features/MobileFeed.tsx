@@ -198,6 +198,14 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
   const hasNuggets = memory.memory_nuggets?.length > 0
   const hasNeeds = memory.specific_needs?.length > 0
   const hasNotes = memory.agent_notes?.length > 0
+  const hasLocalIntel = memory.local_intel && memory.local_intel.length > 0
+
+  const staleFactMap = new Map<string, string>()
+  if (memory.stale_facts?.length) {
+    for (const sf of memory.stale_facts) {
+      staleFactMap.set(sf.fact.toLowerCase().trim(), sf.confidence)
+    }
+  }
 
   return (
     <div
@@ -335,13 +343,23 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
                   <div className="flex items-center gap-2 mb-3">
                     <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
                     <p className="font-label text-[10px] uppercase tracking-widest text-primary">AI Extraction · Gemini</p>
+                    {staleFactMap.size > 0 && (
+                      <span className="ml-auto font-label text-[9px] text-orange-400 bg-orange-500/10 border border-orange-500/20 px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                        <span className="material-symbols-outlined text-[10px]" style={{ fontVariationSettings: "'FILL' 1" }}>warning</span>
+                        {staleFactMap.size} outdated
+                      </span>
+                    )}
                   </div>
                   <ul className="space-y-1.5">
-                    {memory.facts.map((f, i) => (
-                      <li key={i} className="text-sm text-on-surface flex gap-2">
-                        <span className="text-primary shrink-0">•</span> {f}
-                      </li>
-                    ))}
+                    {memory.facts.map((f, i) => {
+                      const isStale = staleFactMap.has(f.toLowerCase().trim())
+                      return (
+                        <li key={i} className={`text-sm flex gap-2 items-start ${isStale ? 'text-orange-300/70' : 'text-on-surface'}`}>
+                          <span className={`shrink-0 ${isStale ? 'text-orange-400' : 'text-primary'}`}>{isStale ? '⚠' : '•'}</span>
+                          <span className={isStale ? 'line-through opacity-60' : ''}>{f}</span>
+                        </li>
+                      )
+                    })}
                   </ul>
                 </div>
               )}
@@ -440,6 +458,36 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
                         </div>
                       )
                     })}
+                  </div>
+                </div>
+              )}
+
+              {/* Local Intelligence */}
+              {hasLocalIntel && (
+                <div>
+                  <p className="font-label text-[10px] uppercase tracking-widest text-slate-500 mb-2 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-xs" style={{ fontVariationSettings: "'FILL' 1" }}>travel_explore</span>
+                    Local Intelligence
+                  </p>
+                  <div className="space-y-2">
+                    {memory.local_intel!.map((entry, i) => (
+                      <div key={i} className="bg-surface-container-low/40 border border-outline-variant/10 rounded-xl px-3 py-2.5">
+                        <div className="flex items-center gap-1.5 mb-2">
+                          <span className="material-symbols-outlined text-primary text-xs" style={{ fontVariationSettings: "'FILL' 1" }}>
+                            {entry.icon || 'place'}
+                          </span>
+                          <p className="font-label text-[10px] text-primary uppercase tracking-wider">{entry.title}</p>
+                        </div>
+                        <ul className="space-y-1">
+                          {entry.items.map((item, j) => (
+                            <li key={j} className="text-xs text-slate-400 leading-relaxed flex gap-1.5 items-start">
+                              <span className="text-slate-600 shrink-0 mt-0.5">›</span>
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}

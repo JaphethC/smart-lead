@@ -12,6 +12,20 @@ export interface TranscriptRecord {
   timestamp: string
 }
 
+export interface StaleFact {
+  fact: string
+  reason: string
+  confidence: 'likely-stale' | 'possibly-stale'
+}
+
+export interface LocalIntelEntry {
+  category: 'dog_parks' | 'schools' | 'commute' | 'neighborhoods' | 'outdoor' | 'lifestyle' | 'market'
+  title: string
+  icon: string
+  items: string[]
+  source: string
+}
+
 export interface ContextMemory {
   facts: string[]
   budget: string | null
@@ -31,6 +45,10 @@ export interface ContextMemory {
   call_active?: boolean
   live_transcript?: string[]
   live_call_sid?: string | null
+  // Local intelligence enrichment
+  stale_facts?: StaleFact[]
+  local_intel?: LocalIntelEntry[]
+  intel_enriched_at?: string | null
 }
 
 const defaultMemory = (): ContextMemory => ({
@@ -46,6 +64,9 @@ const defaultMemory = (): ContextMemory => ({
   strategy_tip: null,
   memory_nuggets: [],
   agent_notes: [],
+  stale_facts: [],
+  local_intel: [],
+  intel_enriched_at: null,
 })
 
 export function useLeadMemory(leadId: string | null) {
