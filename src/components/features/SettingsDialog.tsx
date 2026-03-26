@@ -1,5 +1,6 @@
 'use client'
 import { useState, useEffect, useRef } from 'react'
+import MergeDuplicatesDialog from './MergeDuplicatesDialog'
 
 interface SettingsDialogProps {
   open: boolean
@@ -12,6 +13,7 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
   const [criticalWindowMins, setCriticalWindowMins] = useState(5)
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle')
+  const [mergeDialogOpen, setMergeDialogOpen] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -197,7 +199,27 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             </ol>
           </div>
 
+          {/* Data Management */}
+          <div className="border-t border-outline-variant/10 pt-6" />
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-slate-400 text-sm">storage</span>
+              <h3 className="font-label text-xs uppercase tracking-[0.18em] text-slate-400">Data Management</h3>
+            </div>
+            <button
+              onClick={() => setMergeDialogOpen(true)}
+              className="w-full p-4 rounded-xl bg-surface-container-highest border border-outline-variant/10 hover:border-primary/20 transition-all text-left space-y-1.5 active:scale-95"
+            >
+              <p className="font-semibold text-sm text-on-surface flex items-center gap-2">
+                <span className="material-symbols-outlined text-sm">merge</span>
+                Merge Duplicate Leads
+              </p>
+              <p className="text-xs text-slate-500">Find and combine duplicate lead records (same name, email, or phone)</p>
+            </button>
+          </div>
+
           {/* Inbound call info */}
+          <div className="border-t border-outline-variant/10 pt-6" />
           <div className="bg-blue-500/5 border border-blue-500/10 rounded-xl p-4 space-y-2">
             <p className="font-label text-[10px] text-blue-400 uppercase tracking-widest">Inbound — Lead Calls You</p>
             <ol className="space-y-1.5 text-xs text-slate-400 list-decimal list-inside">
@@ -247,6 +269,9 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           </button>
         </div>
       </div>
+
+      {/* Merge Duplicates Dialog */}
+      <MergeDuplicatesDialog open={mergeDialogOpen} onClose={() => setMergeDialogOpen(false)} />
     </div>
   )
 }

@@ -790,6 +790,9 @@ body{
 .max-h-\[70vh\]{
   max-height: 70vh;
 }
+.max-h-\[80vh\]{
+  max-height: 80vh;
+}
 .max-h-\[92dvh\]{
   max-height: 92dvh;
 }
@@ -846,6 +849,9 @@ body{
 }
 .min-w-0{
   min-width: 0px;
+}
+.max-w-2xl{
+  max-width: 42rem;
 }
 .max-w-lg{
   max-width: 32rem;
@@ -1561,6 +1567,10 @@ body{
   font-size: 3rem;
   line-height: 1;
 }
+.text-6xl{
+  font-size: 3.75rem;
+  line-height: 1;
+}
 .text-\[10px\]{
   font-size: 10px;
 }
@@ -1674,6 +1684,9 @@ body{
 .text-blue-300{
   --tw-text-opacity: 1;
   color: rgb(147 197 253 / var(--tw-text-opacity, 1));
+}
+.text-blue-300\/80{
+  color: rgb(147 197 253 / 0.8);
 }
 .text-blue-400{
   --tw-text-opacity: 1;
@@ -2055,6 +2068,10 @@ body{
   --tw-scale-x: .95;
   --tw-scale-y: .95;
   transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y));
+}
+
+.hover\:border-primary\/20:hover{
+  border-color: rgb(78 222 163 / 0.2);
 }
 
 .hover\:bg-orange-500\/30:hover{
