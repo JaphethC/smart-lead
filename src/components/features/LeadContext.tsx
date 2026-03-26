@@ -66,6 +66,13 @@ export default function LeadContext({ lead }: LeadContextProps) {
     }
   }, [memory.live_transcript])
 
+  // Reset contact fields when lead changes
+  useEffect(() => {
+    setEditPhone(lead.phone)
+    setEditEmail(lead.email)
+    setEditLocation(lead.location || '')
+  }, [lead.id])
+
   const showToast = (msg: string) => {
     setToast(msg)
     setTimeout(() => setToast(null), 3500)

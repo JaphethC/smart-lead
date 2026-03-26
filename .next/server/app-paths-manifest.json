@@ -1,6 +1,7 @@
 {
-  "/api/leads/risk/route": "app/api/leads/risk/route.js",
+  "/api/leads/[id]/stream/route": "app/api/leads/[id]/stream/route.js",
   "/page": "app/page.js",
+  "/api/settings/route": "app/api/settings/route.js",
   "/api/leads/route": "app/api/leads/route.js",
-  "/api/settings/route": "app/api/settings/route.js"
+  "/api/leads/risk/route": "app/api/leads/risk/route.js"
 }
