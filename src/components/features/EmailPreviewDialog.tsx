@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { Lead } from '@/lib/leads'
 import { ContextMemory } from '@/lib/useLeadMemory'
 
@@ -24,44 +24,77 @@ export default function EmailPreviewDialog({
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const bodyRef = useRef<HTMLTextAreaElement>(null)
+  const abortRef = useRef<AbortController | null>(null)
+  const generatingRef = useRef(false)
+  const lastOpenedLeadRef = useRef<string | null>(null)
 
-  useEffect(() => {
-    if (!open) return
-    setError(null)
-    generateDraft()
-  }, [open, lead.id])
+  const generateDraft = useCallback(async (leadId: string, leadData: Lead, memoryData: ContextMemory) => {
+    if (generatingRef.current) return
+    generatingRef.current = true
 
-  const generateDraft = async () => {
+    if (abortRef.current) {
+      abortRef.current.abort()
+    }
+    const controller = new AbortController()
+    abortRef.current = controller
+
     setLoading(true)
     setSubject('')
     setBody('')
+    setError(null)
+
     try {
       const res = await fetch('/api/email/draft', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify({
-          name: lead.name,
-          email: lead.email,
-          budget: memory.budget || lead.budget,
-          location: lead.location,
-          neighborhoods: memory.neighborhoods,
-          facts: memory.facts,
-          specific_needs: memory.specific_needs,
-          strategy_tip: memory.strategy_tip,
-          property_interest: memory.property_interest,
-          isStale: lead.isStale,
-          viewingProperty: lead.viewingProperty,
+          name: leadData.name,
+          email: leadData.email,
+          budget: memoryData.budget || leadData.budget,
+          location: leadData.location,
+          neighborhoods: memoryData.neighborhoods,
+          facts: memoryData.facts,
+          specific_needs: memoryData.specific_needs,
+          strategy_tip: memoryData.strategy_tip,
+          property_interest: memoryData.property_interest,
+          isStale: leadData.isStale,
+          viewingProperty: leadData.viewingProperty,
         }),
       })
       const data = await res.json()
       if (data.subject) setSubject(data.subject)
       if (data.body) setBody(data.body)
-    } catch {
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') return
       setError('Failed to generate draft — you can type your email below.')
-      setSubject(`Intelligence Brief — ${lead.name}`)
-      setBody(`Hi ${lead.name.split(' ')[0]},\n\n\n\nBest,\n[Your Name]`)
+      setSubject(`Intelligence Brief — ${leadData.name}`)
+      setBody(`Hi ${leadData.name.split(' ')[0]},\n\n\n\nBest,\n[Your Name]`)
+    } finally {
+      generatingRef.current = false
+      setLoading(false)
     }
-    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    if (!open) {
+      generatingRef.current = false
+      if (abortRef.current) {
+        abortRef.current.abort()
+        abortRef.current = null
+      }
+      return
+    }
+
+    if (lastOpenedLeadRef.current === lead.id && generatingRef.current) return
+    lastOpenedLeadRef.current = lead.id
+
+    generateDraft(lead.id, lead, memory)
+  }, [open, lead.id])
+
+  const handleRegenerate = () => {
+    generatingRef.current = false
+    generateDraft(lead.id, lead, memory)
   }
 
   const handleSend = async () => {
@@ -86,7 +119,6 @@ export default function EmailPreviewDialog({
         return
       }
 
-      // Save style sample for future learning
       await fetch('/api/email/style', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -101,19 +133,27 @@ export default function EmailPreviewDialog({
       onClose()
     } catch {
       setError('Network error — check your connection')
+      setSending(false)
     }
-    setSending(false)
+  }
+
+  const handleClose = () => {
+    if (sending) return
+    onClose()
   }
 
   if (!open) return null
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-      onClick={(e) => { if (e.target === e.currentTarget && !sending) onClose() }}
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      onMouseDown={(e) => { if (e.target === e.currentTarget && !sending) onClose() }}
     >
-      <div className="bg-[#0e1321] border border-white/10 rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]">
-
+      <div
+        className="bg-[#0e1321] border border-white/10 rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col max-h-[90vh]"
+        onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="px-6 pt-6 pb-4 border-b border-white/5 flex items-center justify-between shrink-0">
           <div>
@@ -132,7 +172,7 @@ export default function EmailPreviewDialog({
           </div>
           <div className="flex items-center gap-2">
             <button
-              onClick={generateDraft}
+              onClick={handleRegenerate}
               disabled={loading || sending}
               title="Regenerate draft"
               className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-slate-400 hover:text-primary hover:bg-surface-container-high transition-colors disabled:opacity-40"
@@ -142,7 +182,7 @@ export default function EmailPreviewDialog({
               </span>
             </button>
             <button
-              onClick={onClose}
+              onClick={handleClose}
               disabled={sending}
               className="w-8 h-8 rounded-full bg-surface-container flex items-center justify-center text-slate-400 hover:text-on-surface hover:bg-surface-container-high transition-colors disabled:opacity-40"
             >
@@ -154,7 +194,6 @@ export default function EmailPreviewDialog({
         {/* Form */}
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
 
-          {/* Style learning notice */}
           <div className="flex items-start gap-2 bg-primary/5 border border-primary/15 rounded-xl p-3">
             <span className="material-symbols-outlined text-primary text-sm shrink-0 mt-0.5" style={{ fontVariationSettings: "'FILL' 1" }}>
               auto_awesome
@@ -201,7 +240,6 @@ export default function EmailPreviewDialog({
             )}
           </div>
 
-          {/* Error */}
           {error && (
             <div className="flex items-start gap-2 bg-red-950/40 border border-red-500/30 rounded-xl p-3">
               <span className="material-symbols-outlined text-red-400 text-sm shrink-0 mt-0.5">error</span>
@@ -213,7 +251,7 @@ export default function EmailPreviewDialog({
         {/* Footer */}
         <div className="px-6 pb-6 pt-4 border-t border-white/5 grid grid-cols-2 gap-3 shrink-0">
           <button
-            onClick={onClose}
+            onClick={handleClose}
             disabled={sending}
             className="py-3 rounded-xl font-headline font-bold text-sm bg-surface-container text-slate-400 hover:text-on-surface hover:bg-surface-container-high transition-colors active:scale-95 disabled:opacity-40"
           >
@@ -222,7 +260,7 @@ export default function EmailPreviewDialog({
           <button
             onClick={handleSend}
             disabled={loading || sending || !subject.trim() || !body.trim()}
-            className="py-3 rounded-xl font-headline font-bold text-sm text-on-primary flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-40"
+            className="py-3 rounded-xl font-headline font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-95 disabled:opacity-40"
             style={{ background: 'linear-gradient(135deg, #10b981, #4edea3)', color: '#003824' }}
           >
             {sending ? (
