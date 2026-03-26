@@ -50,6 +50,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const [noteLoading, setNoteLoading] = useState(false)
   const [deletingNote, setDeletingNote] = useState<string | null>(null)
   const [showCallDialog, setShowCallDialog] = useState(false)
+  const [transcriptDismissed, setTranscriptDismissed] = useState(false)
   const [callLeadPhone, setCallLeadPhone] = useState('')
   const [callAgentPhone, setCallAgentPhone] = useState('')
   const [editPhone, setEditPhone] = useState(lead.phone)
@@ -467,78 +468,8 @@ export default function LeadContext({ lead }: LeadContextProps) {
         )}
       </header>
 
-      {/* Critical / Stale Alerts */}
-      {isCritical && (
-        <div className="mx-6 mt-4 p-4 rounded-xl border border-red-500/40 bg-red-950/40 flex items-start gap-3 animate-pulse">
-          <span className="material-symbols-outlined text-red-400 shrink-0" style={{ fontVariationSettings: "'FILL' 1" }}>alarm</span>
-          <div className="flex-1">
-            <p className="font-label text-xs text-red-400 uppercase tracking-widest font-bold">{settings.critical_window_minutes}-Minute Window Expired</p>
-            <p className="text-sm text-red-300 mt-0.5">
-              78% of leads go to the first responder. Time elapsed: <span className="font-bold font-mono">
-                <ElapsedTimer createdAt={lead.createdAt} />
-              </span>
-            </p>
-          </div>
-          <button
-            onClick={openCallDialog}
-            className="px-3 py-1.5 bg-red-500 text-white rounded-lg font-label text-xs font-bold uppercase shrink-0 active:scale-95"
-          >
-            CALL NOW
-          </button>
-        </div>
-      )}
-
-      {lead.isStale && !isCritical && (
-        <div className="mx-6 mt-4 p-4 rounded-xl border border-orange-500/30 bg-orange-950/30 flex items-start gap-3">
-          <span className="material-symbols-outlined text-orange-400 shrink-0" style={{ fontVariationSettings: "'FILL' 1" }}>schedule</span>
-          <div>
-            <p className="font-label text-xs text-orange-400 uppercase tracking-widest font-bold">3-3-3 Rule: Needs Attention</p>
-            <p className="text-sm text-orange-300/80 mt-0.5">
-              {lead.lastContactedAt
-                ? `Last contacted ${Math.floor((Date.now() - new Date(lead.lastContactedAt).getTime()) / (1000 * 60 * 60 * 24))} days ago — 3-day follow-up rule triggered.`
-                : 'Never contacted — send a value-added message to re-engage.'}
-            </p>
-          </div>
-        </div>
-      )}
-
-      {/* ── Live Transcription Panel (visible only during active call) ── */}
-      {memory.call_active && (
-        <div className="mx-6 mt-4 rounded-2xl border border-primary/40 overflow-hidden bg-surface-container-low/50 backdrop-blur-sm shadow-[0_0_20px_rgba(78,222,163,0.08)]">
-          <div className="px-4 py-2.5 flex items-center gap-2 bg-primary/10 border-b border-primary/20">
-            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
-            <span className="font-label text-[10px] uppercase tracking-[0.22em] text-primary font-bold">
-              Live Transcription
-            </span>
-            <div className="ml-auto flex items-center gap-1.5">
-              <span className="material-symbols-outlined text-slate-400" style={{ fontSize: '14px' }}>psychology</span>
-              <span className="font-label text-[10px] text-slate-400">Gemini listening</span>
-            </div>
-          </div>
-          <div
-            ref={transcriptRef}
-            className="p-4 max-h-80 overflow-y-auto space-y-2 scroll-smooth"
-          >
-            {(!memory.live_transcript || memory.live_transcript.length === 0) ? (
-              <p className="text-xs text-slate-500 italic">Waiting for speech…</p>
-            ) : (
-              memory.live_transcript.map((chunk, i, arr) => (
-                <p
-                  key={i}
-                  className={`text-xs leading-relaxed transition-colors ${
-                    i === arr.length - 1 ? 'text-on-surface' : 'text-slate-400'
-                  }`}
-                >
-                  {chunk}
-                </p>
-              ))
-            )}
-          </div>
-        </div>
-      )}
-
       {/* Tab Bar */}
-      <div className="flex border-b border-outline-variant/10 bg-surface-container-low/20 shrink-0 mt-4">
+      <div className="flex border-b border-outline-variant/10 bg-surface-container-low/20 shrink-0">
         {(['overview', 'actions', 'contact'] as Tab[]).map((tab) => {
           const active = activeTab === tab
           return (
@@ -558,9 +489,89 @@ export default function LeadContext({ lead }: LeadContextProps) {
         })}
       </div>
 
-      {/* ── OVERVIEW TAB ── */}
-      {activeTab === 'overview' && (
-        <div className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-8 lg:space-y-10">
+      {/* Scrollable content area — alerts + transcript + tab content all scroll together */}
+      <div className="flex-1 overflow-y-auto">
+
+        {/* Critical / Stale Alerts */}
+        {isCritical && (
+          <div className="mx-6 mt-4 p-4 rounded-xl border border-red-500/40 bg-red-950/40 flex items-start gap-3 animate-pulse">
+            <span className="material-symbols-outlined text-red-400 shrink-0" style={{ fontVariationSettings: "'FILL' 1" }}>alarm</span>
+            <div className="flex-1">
+              <p className="font-label text-xs text-red-400 uppercase tracking-widest font-bold">{settings.critical_window_minutes}-Minute Window Expired</p>
+              <p className="text-sm text-red-300 mt-0.5">
+                78% of leads go to the first responder. Time elapsed: <span className="font-bold font-mono">
+                  <ElapsedTimer createdAt={lead.createdAt} />
+                </span>
+              </p>
+            </div>
+            <button
+              onClick={openCallDialog}
+              className="px-3 py-1.5 bg-red-500 text-white rounded-lg font-label text-xs font-bold uppercase shrink-0 active:scale-95"
+            >
+              CALL NOW
+            </button>
+          </div>
+        )}
+
+        {lead.isStale && !isCritical && (
+          <div className="mx-6 mt-4 p-4 rounded-xl border border-orange-500/30 bg-orange-950/30 flex items-start gap-3">
+            <span className="material-symbols-outlined text-orange-400 shrink-0" style={{ fontVariationSettings: "'FILL' 1" }}>schedule</span>
+            <div>
+              <p className="font-label text-xs text-orange-400 uppercase tracking-widest font-bold">3-3-3 Rule: Needs Attention</p>
+              <p className="text-sm text-orange-300/80 mt-0.5">
+                {lead.lastContactedAt
+                  ? `Last contacted ${Math.floor((Date.now() - new Date(lead.lastContactedAt).getTime()) / (1000 * 60 * 60 * 24))} days ago — 3-day follow-up rule triggered.`
+                  : 'Never contacted — send a value-added message to re-engage.'}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* ── Live Transcription Panel (visible only during active call) ── */}
+        {memory.call_active && !transcriptDismissed && (
+          <div className="mx-6 mt-4 rounded-2xl border border-primary/40 overflow-hidden bg-surface-container-low/50 backdrop-blur-sm shadow-[0_0_20px_rgba(78,222,163,0.08)]">
+            <div className="px-4 py-2.5 flex items-center gap-2 bg-primary/10 border-b border-primary/20">
+              <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+              <span className="font-label text-[10px] uppercase tracking-[0.22em] text-primary font-bold">
+                Live Transcription
+              </span>
+              <div className="ml-auto flex items-center gap-2">
+                <span className="material-symbols-outlined text-slate-400" style={{ fontSize: '14px' }}>psychology</span>
+                <span className="font-label text-[10px] text-slate-400">Gemini listening</span>
+                <button
+                  onClick={() => setTranscriptDismissed(true)}
+                  className="ml-2 text-slate-500 hover:text-slate-300 transition-colors"
+                  title="Close transcript"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }}>close</span>
+                </button>
+              </div>
+            </div>
+            <div
+              ref={transcriptRef}
+              className="p-4 max-h-80 overflow-y-auto space-y-2 scroll-smooth"
+            >
+              {(!memory.live_transcript || memory.live_transcript.length === 0) ? (
+                <p className="text-xs text-slate-500 italic">Waiting for speech…</p>
+              ) : (
+                memory.live_transcript.map((chunk, i, arr) => (
+                  <p
+                    key={i}
+                    className={`text-xs leading-relaxed transition-colors ${
+                      i === arr.length - 1 ? 'text-on-surface' : 'text-slate-400'
+                    }`}
+                  >
+                    {chunk}
+                  </p>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ── OVERVIEW TAB ── */}
+        {activeTab === 'overview' && (
+        <div className="p-6 lg:p-8 space-y-8 lg:space-y-10">
 
           {/* Memory Nuggets — Relationship Context (shown prominently) */}
           {hasNuggets && (
@@ -814,9 +825,9 @@ export default function LeadContext({ lead }: LeadContextProps) {
         </div>
       )}
 
-      {/* ── ACTIONS TAB ── */}
-      {activeTab === 'actions' && (
-        <div className="flex-1 overflow-y-auto p-6 lg:p-8 space-y-5">
+        {/* ── ACTIONS TAB ── */}
+        {activeTab === 'actions' && (
+        <div className="p-6 lg:p-8 space-y-5">
 
           {/* Sentiment badge */}
           <div className="space-y-3 pb-1">
@@ -1222,9 +1233,9 @@ export default function LeadContext({ lead }: LeadContextProps) {
         </div>
       )}
 
-      {/* ── CONTACT TAB ── */}
-      {activeTab === 'contact' && (
-        <div className="flex-1 overflow-y-auto p-6 lg:p-8">
+        {/* ── CONTACT TAB ── */}
+        {activeTab === 'contact' && (
+        <div className="p-6 lg:p-8">
           <div className="max-w-2xl space-y-6">
             <div>
               <label className="font-label text-xs uppercase tracking-[0.18em] text-slate-400 block mb-2">
@@ -1296,6 +1307,8 @@ export default function LeadContext({ lead }: LeadContextProps) {
           </div>
         </div>
       )}
+
+      </div>{/* end flex-1 overflow-y-auto */}
     </section>
   )
 }

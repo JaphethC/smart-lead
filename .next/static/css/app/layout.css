@@ -528,11 +528,11 @@ body{
 .pointer-events-none{
   pointer-events: none;
 }
-.visible{
-  visibility: visible;
-}
 .\!visible{
   visibility: visible !important;
+}
+.visible{
+  visibility: visible;
 }
 .invisible{
   visibility: hidden;
@@ -560,9 +560,6 @@ body{
 }
 .bottom-0{
   bottom: 0px;
-}
-.bottom-\[92px\]{
-  bottom: 92px;
 }
 .left-0{
   left: 0px;
@@ -1562,6 +1559,9 @@ body{
 .pb-1{
   padding-bottom: 0.25rem;
 }
+.pb-2{
+  padding-bottom: 0.5rem;
+}
 .pb-24{
   padding-bottom: 6rem;
 }
@@ -1609,9 +1609,6 @@ body{
 }
 .pt-6{
   padding-top: 1.5rem;
-}
-.pb-2{
-  padding-bottom: 0.5rem;
 }
 .text-left{
   text-align: left;
