@@ -436,7 +436,7 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
                       return (
                         <div key={i} className="bg-surface-container-low/40 border border-outline-variant/10 rounded-xl px-3 py-2.5">
                           <p className="font-label text-[10px] text-primary uppercase tracking-wider mb-1">{callDate}</p>
-                          <p className="text-xs text-slate-400 leading-relaxed line-clamp-2">{record.text}</p>
+                          <p className="text-xs text-slate-400 leading-relaxed">{record.text}</p>
                         </div>
                       )
                     })}

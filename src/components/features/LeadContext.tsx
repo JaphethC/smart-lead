@@ -490,7 +490,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
           </div>
           <div
             ref={transcriptRef}
-            className="p-4 max-h-44 overflow-y-auto space-y-2 scroll-smooth"
+            className="p-4 max-h-80 overflow-y-auto space-y-2 scroll-smooth"
           >
             {(!memory.live_transcript || memory.live_transcript.length === 0) ? (
               <p className="text-xs text-slate-500 italic">Waiting for speech…</p>
@@ -676,7 +676,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
                       </button>
 
                       {isExpanded && isLong && (
-                        <div className="px-4 pb-3 pt-0 border-t border-outline-variant/5 max-h-48 overflow-y-auto">
+                        <div className="px-4 pb-3 pt-0 border-t border-outline-variant/5 max-h-96 overflow-y-auto">
                           <p className="font-label text-xs text-on-surface-variant leading-relaxed whitespace-pre-wrap">
                             {record.text}
                           </p>
@@ -957,7 +957,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
 
             {/* Existing notes */}
             {memory.agent_notes && memory.agent_notes.length > 0 && (
-              <ul className="space-y-2 max-h-40 overflow-y-auto pr-1">
+              <ul className="space-y-2 max-h-64 overflow-y-auto pr-1">
                 {[...memory.agent_notes].reverse().map((n, i) => (
                   <li key={i} className="bg-surface-container rounded-lg px-3 py-2.5 space-y-1 group">
                     <div className="flex justify-between items-start gap-2">
