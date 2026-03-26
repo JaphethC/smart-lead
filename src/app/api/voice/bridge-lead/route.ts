@@ -65,12 +65,17 @@ async function handleBridge(req: NextRequest): Promise<NextResponse> {
   )
 
   // Mono recording: both sides merged into one track (fallback post-call analysis)
+  const intelligenceSid = process.env.TWILIO_INTELLIGENCE_SERVICE_SID || ''
+  const intelligenceAttr = intelligenceSid
+    ? `\n      intelligenceService="${xmlAttr(intelligenceSid)}"`
+    : ''
+
   const twiml = `<?xml version="1.0" encoding="UTF-8"?><Response>
   <Start>
     <Transcription
       statusCallbackUrl="${liveTranscriptCallback}"
       statusCallbackMethod="POST"
-      track="both_tracks"
+      track="both_tracks"${intelligenceAttr}
     />
   </Start>
   <Say voice="Polly.Joanna" language="en-US">War Room connecting you to ${leadName} now.</Say>
