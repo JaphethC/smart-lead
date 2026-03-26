@@ -45,10 +45,14 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
   const [noteLoading, setNoteLoading] = useState(false)
   const [deletingNote, setDeletingNote] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
-  const [tab, setTab] = useState<'overview' | 'actions'>('overview')
+  const [tab, setTab] = useState<'overview' | 'actions' | 'contact'>('overview')
   const [showCallDialog, setShowCallDialog] = useState(false)
   const [callLeadPhone, setCallLeadPhone] = useState('')
   const [callAgentPhone, setCallAgentPhone] = useState('')
+  const [editPhone, setEditPhone] = useState(lead.phone)
+  const [editEmail, setEditEmail] = useState(lead.email)
+  const [editLocation, setEditLocation] = useState(lead.location || '')
+  const [contactSaving, setContactSaving] = useState(false)
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -269,13 +273,13 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
 
         {/* Tabs */}
         <div className="flex border-b border-outline-variant/10 shrink-0">
-          {(['overview', 'actions'] as const).map((t) => (
+          {(['overview', 'actions', 'contact'] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
               className={`flex-1 py-3 font-label text-xs uppercase tracking-widest transition-colors ${tab === t ? 'text-primary border-b-2 border-primary' : 'text-slate-500'}`}
             >
-              {t === 'overview' ? 'Overview' : 'Actions'}
+              {t === 'overview' ? 'Overview' : t === 'actions' ? 'Actions' : 'Contact'}
             </button>
           ))}
         </div>
@@ -604,6 +608,79 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
                 </div>
               )}
             </>
+          )}
+
+          {/* Contact Tab */}
+          {tab === 'contact' && (
+            <div className="space-y-4">
+              <div>
+                <label className="font-label text-xs uppercase tracking-[0.18em] text-slate-400 block mb-2">
+                  <span className="material-symbols-outlined text-sm align-middle mr-1">smartphone</span>
+                  Phone Number
+                </label>
+                <input
+                  type="tel"
+                  value={editPhone}
+                  onChange={(e) => setEditPhone(e.target.value)}
+                  className="w-full bg-surface-container border border-outline-variant/20 rounded-xl px-4 py-3 text-on-surface focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/30 transition-all"
+                  placeholder="+1 (417) 555-0100"
+                />
+              </div>
+
+              <div>
+                <label className="font-label text-xs uppercase tracking-[0.18em] text-slate-400 block mb-2">
+                  <span className="material-symbols-outlined text-sm align-middle mr-1">mail</span>
+                  Email Address
+                </label>
+                <input
+                  type="email"
+                  value={editEmail}
+                  onChange={(e) => setEditEmail(e.target.value)}
+                  className="w-full bg-surface-container border border-outline-variant/20 rounded-xl px-4 py-3 text-on-surface focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/30 transition-all"
+                  placeholder="lead@example.com"
+                />
+              </div>
+
+              <div>
+                <label className="font-label text-xs uppercase tracking-[0.18em] text-slate-400 block mb-2">
+                  <span className="material-symbols-outlined text-sm align-middle mr-1">location_on</span>
+                  Location
+                </label>
+                <input
+                  type="text"
+                  value={editLocation}
+                  onChange={(e) => setEditLocation(e.target.value)}
+                  className="w-full bg-surface-container border border-outline-variant/20 rounded-xl px-4 py-3 text-on-surface focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/30 transition-all"
+                  placeholder="Springfield, MO"
+                />
+              </div>
+
+              <button
+                onClick={async () => {
+                  setContactSaving(true)
+                  try {
+                    const res = await fetch(`/api/leads/${lead.id}/contact-info`, {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ phone: editPhone, email: editEmail, location: editLocation }),
+                    })
+                    if (res.ok) {
+                      showToast('Contact information saved')
+                    } else {
+                      showToast('Failed to save contact information')
+                    }
+                  } catch {
+                    showToast('Error saving contact information')
+                  }
+                  setContactSaving(false)
+                }}
+                disabled={contactSaving}
+                className="w-full py-3 px-4 rounded-xl font-headline font-bold text-sm active:scale-95 transition-all disabled:opacity-50"
+                style={{ background: 'linear-gradient(135deg, #10b981, #4edea3)', color: '#003824' }}
+              >
+                {contactSaving ? 'Saving…' : 'Save Changes'}
+              </button>
+            </div>
           )}
         </div>
       </div>
