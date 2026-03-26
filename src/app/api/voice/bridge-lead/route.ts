@@ -58,9 +58,21 @@ async function handleBridge(req: NextRequest): Promise<NextResponse> {
 
   console.log(`[bridge-lead] Connecting agent to ${leadId} (${leadNumber})`)
 
-  // Mono recording: both sides merged into one track, which Gemini can transcribe.
-  // Dual-channel has better separation but adds complexity for transcription.
+  // Live transcription callback: Twilio Voice Intelligence streams transcript chunks
+  // to this webhook in real-time as the call progresses.
+  const liveTranscriptCallback = xmlAttr(
+    `${appDomain}/api/webhooks/live-transcript?leadId=${encodeURIComponent(leadId)}`
+  )
+
+  // Mono recording: both sides merged into one track (fallback post-call analysis)
   const twiml = `<?xml version="1.0" encoding="UTF-8"?><Response>
+  <Start>
+    <Transcription
+      statusCallbackUrl="${liveTranscriptCallback}"
+      statusCallbackMethod="POST"
+      track="both_tracks"
+    />
+  </Start>
   <Say voice="Polly.Joanna" language="en-US">War Room connecting you to ${leadName} now.</Say>
   <Dial record="record-from-answer" recordingStatusCallback="${recordingCallback}" recordingStatusCallbackEvent="completed" recordingStatusCallbackMethod="POST">
     <Number>${leadNumber}</Number>

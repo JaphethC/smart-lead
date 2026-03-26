@@ -1,5 +1,5 @@
 'use client'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Lead } from '@/lib/leads'
 import { useLeadMemory, useSettings, useAgentPhone } from '@/lib/useLeadMemory'
 
@@ -53,6 +53,14 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
   const [editEmail, setEditEmail] = useState(lead.email)
   const [editLocation, setEditLocation] = useState(lead.location || '')
   const [contactSaving, setContactSaving] = useState(false)
+
+  // Live transcript auto-scroll
+  const transcriptRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (transcriptRef.current) {
+      transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight
+    }
+  }, [memory.live_transcript])
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -270,6 +278,39 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
             </div>
           )}
         </div>
+
+        {/* Live Transcription Panel — visible only during active call */}
+        {memory.call_active && (
+          <div className="mx-0 mt-3 rounded-xl border border-primary/40 overflow-hidden bg-surface-container-low/50">
+            <div className="px-3 py-2 flex items-center gap-2 bg-primary/10 border-b border-primary/20">
+              <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+              <span className="font-label text-[9px] uppercase tracking-[0.2em] text-primary font-bold">Live Transcription</span>
+              <div className="ml-auto flex items-center gap-1">
+                <span className="material-symbols-outlined text-slate-400" style={{ fontSize: '12px' }}>psychology</span>
+                <span className="font-label text-[9px] text-slate-400">Gemini</span>
+              </div>
+            </div>
+            <div
+              ref={transcriptRef}
+              className="px-3 py-3 max-h-36 overflow-y-auto space-y-1.5 scroll-smooth"
+            >
+              {(!memory.live_transcript || memory.live_transcript.length === 0) ? (
+                <p className="text-[11px] text-slate-500 italic">Waiting for speech…</p>
+              ) : (
+                memory.live_transcript.map((chunk, i, arr) => (
+                  <p
+                    key={i}
+                    className={`text-[11px] leading-relaxed ${
+                      i === arr.length - 1 ? 'text-on-surface' : 'text-slate-400'
+                    }`}
+                  >
+                    {chunk}
+                  </p>
+                ))
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Tabs */}
         <div className="flex border-b border-outline-variant/10 shrink-0">

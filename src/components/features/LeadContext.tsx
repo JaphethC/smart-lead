@@ -1,5 +1,5 @@
 'use client'
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { Lead } from '@/lib/leads'
 import { useLeadMemory, useAgentPhone, useSettings } from '@/lib/useLeadMemory'
 
@@ -55,6 +55,14 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const [editEmail, setEditEmail] = useState(lead.email)
   const [editLocation, setEditLocation] = useState(lead.location || '')
   const [contactSaving, setContactSaving] = useState(false)
+
+  // Live transcript auto-scroll
+  const transcriptRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (transcriptRef.current) {
+      transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight
+    }
+  }, [memory.live_transcript])
 
   const showToast = (msg: string) => {
     setToast(msg)
@@ -461,6 +469,41 @@ export default function LeadContext({ lead }: LeadContextProps) {
                 ? `Last contacted ${Math.floor((Date.now() - new Date(lead.lastContactedAt).getTime()) / (1000 * 60 * 60 * 24))} days ago — 3-day follow-up rule triggered.`
                 : 'Never contacted — send a value-added message to re-engage.'}
             </p>
+          </div>
+        </div>
+      )}
+
+      {/* ── Live Transcription Panel (visible only during active call) ── */}
+      {memory.call_active && (
+        <div className="mx-6 mt-4 rounded-2xl border border-primary/40 overflow-hidden bg-surface-container-low/50 backdrop-blur-sm shadow-[0_0_20px_rgba(78,222,163,0.08)]">
+          <div className="px-4 py-2.5 flex items-center gap-2 bg-primary/10 border-b border-primary/20">
+            <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
+            <span className="font-label text-[10px] uppercase tracking-[0.22em] text-primary font-bold">
+              Live Transcription
+            </span>
+            <div className="ml-auto flex items-center gap-1.5">
+              <span className="material-symbols-outlined text-slate-400" style={{ fontSize: '14px' }}>psychology</span>
+              <span className="font-label text-[10px] text-slate-400">Gemini listening</span>
+            </div>
+          </div>
+          <div
+            ref={transcriptRef}
+            className="p-4 max-h-44 overflow-y-auto space-y-2 scroll-smooth"
+          >
+            {(!memory.live_transcript || memory.live_transcript.length === 0) ? (
+              <p className="text-xs text-slate-500 italic">Waiting for speech…</p>
+            ) : (
+              memory.live_transcript.map((chunk, i, arr) => (
+                <p
+                  key={i}
+                  className={`text-xs leading-relaxed transition-colors ${
+                    i === arr.length - 1 ? 'text-on-surface' : 'text-slate-400'
+                  }`}
+                >
+                  {chunk}
+                </p>
+              ))
+            )}
           </div>
         </div>
       )}

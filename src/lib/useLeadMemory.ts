@@ -22,11 +22,17 @@ export interface ContextMemory {
   urgency?: string | null
   property_interest?: string | null
   financing_status?: string | null
+  // Live call transcription fields
+  call_active?: boolean
+  live_transcript?: string[]
+  live_call_sid?: string | null
 }
 
 const defaultMemory = (): ContextMemory => ({
   facts: [],
   budget: null,
+  call_active: false,
+  live_transcript: [],
   neighborhoods: [],
   specific_needs: [],
   suggested_tips: [],
