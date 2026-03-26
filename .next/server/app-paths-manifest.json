@@ -1,7 +1,10 @@
 {
-  "/api/leads/[id]/stream/route": "app/api/leads/[id]/stream/route.js",
   "/page": "app/page.js",
+  "/api/leads/risk/route": "app/api/leads/risk/route.js",
   "/api/settings/route": "app/api/settings/route.js",
   "/api/leads/route": "app/api/leads/route.js",
-  "/api/leads/risk/route": "app/api/leads/risk/route.js"
+  "/market-pulse/page": "app/market-pulse/page.js",
+  "/api/leads/[id]/stream/route": "app/api/leads/[id]/stream/route.js",
+  "/api/leads/activity-log/route": "app/api/leads/activity-log/route.js",
+  "/client-logs/page": "app/client-logs/page.js"
 }

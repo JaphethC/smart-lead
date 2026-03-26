@@ -17,11 +17,11 @@ export default function Sidebar() {
       <div className="p-8 flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-primary-container flex items-center justify-center">
           <span className="material-symbols-outlined text-on-primary-container material-symbols-filled">
-            rocket_launch
+            real_estate_agent
           </span>
         </div>
         <span className="text-primary-container font-headline font-black text-xl tracking-tighter uppercase">
-          WAR ROOM
+          Smart Lead
         </span>
       </div>
 

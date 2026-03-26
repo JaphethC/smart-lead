@@ -2,13 +2,13 @@ import type { Metadata, Viewport } from 'next'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'War Room | Realtor Co-Pilot',
-  description: 'The Intelligent Agent — High-Tech Obsidian Real Estate Co-Pilot',
+  title: 'Smart Lead | Real Estate Co-Pilot',
+  description: 'Smart Lead — The Intelligent Real Estate Lead Management Co-Pilot',
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'War Room',
+    title: 'Smart Lead',
   },
 }
 

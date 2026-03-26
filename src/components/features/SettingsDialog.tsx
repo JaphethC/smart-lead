@@ -67,7 +67,7 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             <div className="flex items-center gap-3">
               <span className="material-symbols-outlined text-primary">settings</span>
               <div>
-                <h2 className="font-headline font-bold text-lg">War Room Settings</h2>
+                <h2 className="font-headline font-bold text-lg">Smart Lead Settings</h2>
                 <p className="font-label text-[10px] text-slate-500 uppercase tracking-widest">
                   Agent Configuration
                 </p>
@@ -191,8 +191,8 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
           <div className="bg-primary/5 border border-primary/10 rounded-xl p-4 space-y-2">
             <p className="font-label text-[10px] text-primary uppercase tracking-widest">Outbound — You Call the Lead</p>
             <ol className="space-y-1.5 text-xs text-slate-400 list-decimal list-inside">
-              <li>Tap Call in War Room — Twilio dials <span className="text-primary">your phone</span> first</li>
-              <li>You hear: <em>&ldquo;War Room connecting to [Lead Name]&rdquo;</em></li>
+              <li>Tap Call in Smart Lead — Twilio dials <span className="text-primary">your phone</span> first</li>
+              <li>You hear: <em>&ldquo;Smart Lead connecting to [Lead Name]&rdquo;</em></li>
               <li>Lead&apos;s phone rings and joins the call</li>
               <li>Call is recorded + transcribed to Gemini AI</li>
               <li>Intelligence Panel updates <span className="text-primary">automatically</span></li>
@@ -224,7 +224,7 @@ export default function SettingsDialog({ open, onClose }: SettingsDialogProps) {
             <p className="font-label text-[10px] text-blue-400 uppercase tracking-widest">Inbound — Lead Calls You</p>
             <ol className="space-y-1.5 text-xs text-slate-400 list-decimal list-inside">
               <li>Lead calls your Twilio number directly</li>
-              <li><span className="text-blue-300">Your phone rings</span> — War Room bridges them to you</li>
+              <li><span className="text-blue-300">Your phone rings</span> — Smart Lead bridges them to you</li>
               <li>You hear: <em>&ldquo;Incoming call from [Lead Name]&rdquo;</em></li>
               <li>Call is recorded + transcribed the same way</li>
               <li>Lead is matched by caller ID automatically</li>

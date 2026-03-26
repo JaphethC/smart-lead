@@ -165,7 +165,7 @@ export default function CallBridge() {
           <p className="font-label text-xs uppercase tracking-widest text-primary">How it works</p>
           <ol className="text-xs text-slate-400 space-y-1 list-decimal list-inside">
             <li>Your phone rings first</li>
-            <li>Answer → War Room bridges you to the lead</li>
+            <li>Answer → Smart Lead bridges you to the lead</li>
             <li>Call is recorded (dual-channel)</li>
             <li>AI extracts intel from conversation automatically</li>
           </ol>

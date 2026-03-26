@@ -55,7 +55,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const [editEmail, setEditEmail] = useState(lead.email)
   const [editLocation, setEditLocation] = useState(lead.location || '')
   const [contactSaving, setContactSaving] = useState(false)
-  const [expandedTranscript, setExpandedTranscript] = useState<number | null>(null)
+
   const [enriching, setEnriching] = useState(false)
 
   // Live transcript auto-scroll
@@ -740,60 +740,25 @@ export default function LeadContext({ lead }: LeadContextProps) {
             </section>
           )}
 
-          {/* Call Transcript History — only when data exists */}
+          {/* Transcripts moved to Client Logs section */}
           {hasHighlights && (
             <section className="space-y-3">
-              <h3 className="font-label text-xs text-slate-500 uppercase tracking-[0.2em] flex items-center gap-2">
-                <span className="material-symbols-outlined text-sm">mic</span>
-                Call Transcripts
-              </h3>
-              <div className="space-y-2">
-                {[...memory.transcript_highlights].reverse().map((highlight, i) => {
-                  const record = typeof highlight === 'string' ? { text: highlight, timestamp: '' } : highlight
-                  const callDate = record.timestamp
-                    ? new Date(record.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-                    : 'Unknown time'
-                  const preview = record.text.slice(0, 150)
-                  const isLong = record.text.length > 150
-                  const isExpanded = expandedTranscript === i
-
-                  return (
-                    <div key={`transcript-${i}`} className="bg-surface-container-low/40 border border-outline-variant/10 rounded-xl overflow-hidden hover:border-primary/20 transition-colors">
-                      <button
-                        onClick={() => setExpandedTranscript(isExpanded ? null : i)}
-                        className="w-full px-4 py-3 flex items-start justify-between hover:bg-surface-container-low/60 transition-colors text-left"
-                      >
-                        <div className="flex-1 min-w-0">
-                          <p className="font-label text-[10px] text-primary uppercase tracking-wider mb-1">
-                            {callDate}
-                          </p>
-                          <p className="font-label text-xs text-on-surface-variant leading-relaxed">
-                            {preview}{isLong && !isExpanded && '…'}
-                          </p>
-                        </div>
-                        {isLong && (
-                          <span className={`material-symbols-outlined text-slate-400 shrink-0 ml-3 text-lg transition-transform ${isExpanded ? 'rotate-180' : ''}`}>
-                            expand_more
-                          </span>
-                        )}
-                      </button>
-
-                      {isExpanded && isLong && (
-                        <div className="px-4 pb-3 pt-0 border-t border-outline-variant/5 max-h-96 overflow-y-auto">
-                          <p className="font-label text-xs text-on-surface-variant leading-relaxed whitespace-pre-wrap">
-                            {record.text}
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  )
-                })}
+              <div className="bg-primary/5 border border-primary/15 rounded-xl p-4 flex items-center gap-3">
+                <span className="material-symbols-outlined text-primary text-sm shrink-0">mic</span>
+                <div className="flex-1 min-w-0">
+                  <p className="font-label text-[10px] text-primary uppercase tracking-widest">
+                    {memory.transcript_highlights.length} call transcript{memory.transcript_highlights.length !== 1 ? 's' : ''} recorded
+                  </p>
+                  <p className="font-label text-[10px] text-slate-500 mt-0.5">
+                    View full transcripts in Client Logs
+                  </p>
+                </div>
               </div>
             </section>
           )}
 
-          {/* Empty state — no AI data or transcripts yet */}
-          {!hasFacts && !hasHighlights && !lead.note && (
+          {/* Empty state — no AI data yet */}
+          {!hasFacts && !lead.note && (
             <div className="flex flex-col items-center justify-center py-10 text-center gap-3">
               <span className="material-symbols-outlined text-4xl text-slate-600" style={{ fontVariationSettings: "'FILL' 1" }}>insights</span>
               <p className="font-label text-xs text-slate-500 uppercase tracking-widest">No Intelligence Yet</p>

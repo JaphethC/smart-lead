@@ -50,11 +50,11 @@ export default function MobileTopBar() {
           <div className="flex items-center gap-2.5">
             <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
               <span className="material-symbols-outlined text-on-primary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>
-                rocket_launch
+                real_estate_agent
               </span>
             </div>
             <span className="font-headline tracking-tight font-black uppercase text-base text-on-surface">
-              WAR ROOM
+              Smart Lead
             </span>
           </div>
 
