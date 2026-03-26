@@ -346,6 +346,17 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
                 </div>
               )}
 
+              {/* Gemini Strategy Tip */}
+              {memory.strategy_tip && (
+                <div className="bg-primary/5 border border-primary/20 rounded-xl p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="material-symbols-outlined text-primary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>lightbulb</span>
+                    <p className="font-label text-[10px] uppercase tracking-widest text-primary">Gemini Strategy</p>
+                  </div>
+                  <p className="text-xs text-slate-200 leading-relaxed">{memory.strategy_tip}</p>
+                </div>
+              )}
+
               {/* Memory Nuggets */}
               {hasNuggets && (
                 <div className="bg-primary/5 border border-primary/15 rounded-xl p-4">
@@ -406,6 +417,30 @@ function LeadDrawer({ lead, windowMs, onClose, onRefresh }: {
                       </li>
                     ))}
                   </ul>
+                </div>
+              )}
+
+              {/* Call Transcript History */}
+              {memory.transcript_highlights?.length > 0 && (
+                <div>
+                  <p className="font-label text-[10px] uppercase tracking-widest text-slate-500 mb-2 flex items-center gap-1.5">
+                    <span className="material-symbols-outlined text-xs">mic</span>
+                    Call Transcripts
+                  </p>
+                  <div className="space-y-2">
+                    {[...memory.transcript_highlights].reverse().slice(0, 3).map((h, i) => {
+                      const record = typeof h === 'string' ? { text: h, timestamp: '' } : h
+                      const callDate = record.timestamp
+                        ? new Date(record.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+                        : 'Call'
+                      return (
+                        <div key={i} className="bg-surface-container-low/40 border border-outline-variant/10 rounded-xl px-3 py-2.5">
+                          <p className="font-label text-[10px] text-primary uppercase tracking-wider mb-1">{callDate}</p>
+                          <p className="text-xs text-slate-400 leading-relaxed line-clamp-2">{record.text}</p>
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
               )}
 

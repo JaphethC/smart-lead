@@ -6,6 +6,11 @@ function getApiKey() {
   return apiKey
 }
 
+export interface TranscriptRecord {
+  text: string
+  timestamp: string
+}
+
 export interface ExtractedMemory {
   budget: string | null
   neighborhoods: string[]
@@ -14,6 +19,8 @@ export interface ExtractedMemory {
   suggested_tips: string[]
   sentiment_label: 'High Intent' | 'Just Browsing' | 'Frustrated' | null
   strategy_tip: string | null
+  transcript_highlights: (string | TranscriptRecord)[]
+  memory_nuggets: string[]
 }
 
 const MODEL = 'google/gemini-2.5-flash'
@@ -59,6 +66,8 @@ function parseJson(raw: string): ExtractedMemory {
     suggested_tips: Array.isArray(parsed.suggested_tips) ? parsed.suggested_tips : [],
     sentiment_label: parsed.sentiment_label ?? null,
     strategy_tip: parsed.strategy_tip ?? null,
+    transcript_highlights: Array.isArray(parsed.transcript_highlights) ? parsed.transcript_highlights : [],
+    memory_nuggets: Array.isArray(parsed.memory_nuggets) ? parsed.memory_nuggets : [],
   }
 }
 

@@ -236,7 +236,7 @@ export default function IntelligencePanel({
               {memory.transcript_highlights.slice(-3).map((line, i) => (
                 <div key={i} className="flex gap-3">
                   <span className="text-primary/50 shrink-0">↳</span>
-                  <p className="text-on-surface-variant">{line}</p>
+                  <p className="text-on-surface-variant">{typeof line === 'string' ? line : line.text}</p>
                 </div>
               ))}
             </div>

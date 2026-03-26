@@ -215,12 +215,12 @@ export default function LeadContext({ lead }: LeadContextProps) {
   const hasHighlights = memory.transcript_highlights && memory.transcript_highlights.length > 0
   const hasNeighborhoods = memory.neighborhoods && memory.neighborhoods.length > 0
   const hasNuggets = memory.memory_nuggets && memory.memory_nuggets.length > 0
+  const hasStrategyTip = !!memory.strategy_tip
 
-  const nextMove = hasTips
-    ? memory.suggested_tips[0]
-    : lead.note
-      ? `Follow up on: ${lead.note.slice(0, 60)}…`
-      : `Send Off-Market dossier for ${lead.viewingProperty || 'new listing'}.`
+  const nextMove = memory.strategy_tip
+    || (hasTips ? memory.suggested_tips[0] : null)
+    || (lead.note ? `Follow up on: ${lead.note.slice(0, 60)}…` : null)
+    || `Send Off-Market dossier for ${lead.viewingProperty || 'new listing'}.`
 
   const windowMs = (settings.critical_window_minutes ?? 5) * 60 * 1000
 
@@ -555,14 +555,101 @@ export default function LeadContext({ lead }: LeadContextProps) {
             </section>
           )}
 
-          {/* Call Transcript History */}
-          <section>
-            <h3 className="font-label text-xs text-slate-500 uppercase tracking-[0.2em] mb-6">Call Transcripts</h3>
-            <div className="space-y-3">
-              {hasHighlights && memory.transcript_highlights.length > 0 ? (
-                [...memory.transcript_highlights].reverse().map((highlight, i) => {
+          {/* AI Intelligence — facts */}
+          {hasFacts && (
+            <section className="space-y-3">
+              <h3 className="font-label text-xs text-primary uppercase tracking-[0.2em] flex items-center gap-2">
+                <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>psychology</span>
+                AI Intelligence
+              </h3>
+              <div className="glass-card p-5 rounded-xl border border-primary/10">
+                <div className="flex items-center gap-2 mb-3">
+                  <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">AI EXTRACTION • GEMINI</span>
+                </div>
+                <ul className="space-y-2">
+                  {memory.facts.slice(0, 6).map((fact, i) => (
+                    <li key={i} className="text-sm text-slate-300 flex gap-2 items-start">
+                      <span className="text-primary shrink-0 mt-0.5">•</span>
+                      <span>{fact}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              {hasNeeds && (
+                <div className="glass-card p-5 rounded-xl border border-white/5">
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="font-label text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded">REQUIREMENTS DETECTED</span>
+                  </div>
+                  <ul className="space-y-2">
+                    {memory.specific_needs.map((need, i) => (
+                      <li key={i} className="text-sm text-slate-300 flex gap-2 items-start">
+                        <span className="text-primary shrink-0 mt-0.5">→</span>
+                        <span>{need}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Gemini Strategy Tip */}
+          {hasStrategyTip && (
+            <section className="space-y-3">
+              <h3 className="font-label text-xs text-primary uppercase tracking-[0.2em] flex items-center gap-2">
+                <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>lightbulb</span>
+                Gemini Strategy
+              </h3>
+              <div className="bg-primary/5 border border-primary/20 rounded-xl p-4">
+                <p className="text-sm text-slate-200 leading-relaxed">{memory.strategy_tip}</p>
+              </div>
+            </section>
+          )}
+
+          {/* Neighborhoods */}
+          {hasNeighborhoods && (
+            <section className="space-y-3">
+              <h3 className="font-label text-xs text-slate-500 uppercase tracking-[0.2em] flex items-center gap-2">
+                <span className="material-symbols-outlined text-sm">location_on</span>
+                Target Neighborhoods
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                {memory.neighborhoods.map((nb, i) => (
+                  <span key={i} className="font-label text-xs bg-surface-container-high border border-outline-variant/20 text-slate-300 px-3 py-1.5 rounded-full">
+                    {nb}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Agent Note */}
+          {lead.note && (
+            <section className="space-y-3">
+              <h3 className="font-label text-xs text-slate-500 uppercase tracking-[0.2em] flex items-center gap-2">
+                <span className="material-symbols-outlined text-sm">sticky_note_2</span>
+                Agent Note
+              </h3>
+              <div className="bg-surface-container-low/40 border border-outline-variant/10 rounded-xl p-4">
+                <p className="text-sm text-slate-300 leading-relaxed">{lead.note}</p>
+              </div>
+            </section>
+          )}
+
+          {/* Call Transcript History — only when data exists */}
+          {hasHighlights && (
+            <section className="space-y-3">
+              <h3 className="font-label text-xs text-slate-500 uppercase tracking-[0.2em] flex items-center gap-2">
+                <span className="material-symbols-outlined text-sm">mic</span>
+                Call Transcripts
+              </h3>
+              <div className="space-y-2">
+                {[...memory.transcript_highlights].reverse().map((highlight, i) => {
                   const record = typeof highlight === 'string' ? { text: highlight, timestamp: '' } : highlight
-                  const callDate = record.timestamp ? new Date(record.timestamp).toLocaleString() : 'Unknown time'
+                  const callDate = record.timestamp
+                    ? new Date(record.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+                    : 'Unknown time'
                   const preview = record.text.slice(0, 150)
                   const isLong = record.text.length > 150
                   const isExpanded = expandedTranscript === i
@@ -571,110 +658,43 @@ export default function LeadContext({ lead }: LeadContextProps) {
                     <div key={`transcript-${i}`} className="bg-surface-container-low/40 border border-outline-variant/10 rounded-xl overflow-hidden hover:border-primary/20 transition-colors">
                       <button
                         onClick={() => setExpandedTranscript(isExpanded ? null : i)}
-                        className="w-full px-4 py-3 flex items-start justify-between hover:bg-surface-container-low/60 transition-colors"
+                        className="w-full px-4 py-3 flex items-start justify-between hover:bg-surface-container-low/60 transition-colors text-left"
                       >
-                        <div className="text-left flex-1">
+                        <div className="flex-1 min-w-0">
                           <p className="font-label text-[10px] text-primary uppercase tracking-wider mb-1">
-                            Call on {callDate}
+                            {callDate}
                           </p>
                           <p className="font-label text-xs text-on-surface-variant leading-relaxed">
-                            {preview}
-                            {isLong && !isExpanded && '…'}
+                            {preview}{isLong && !isExpanded && '…'}
                           </p>
                         </div>
-                        <span className={`material-symbols-outlined text-slate-400 shrink-0 ml-3 transition-transform ${isExpanded ? 'rotate-180' : ''}`}>
-                          expand_more
-                        </span>
+                        {isLong && (
+                          <span className={`material-symbols-outlined text-slate-400 shrink-0 ml-3 text-lg transition-transform ${isExpanded ? 'rotate-180' : ''}`}>
+                            expand_more
+                          </span>
+                        )}
                       </button>
 
                       {isExpanded && isLong && (
                         <div className="px-4 pb-3 pt-0 border-t border-outline-variant/5 max-h-48 overflow-y-auto">
-                          <p className="font-label text-xs text-on-surface-variant leading-relaxed">
+                          <p className="font-label text-xs text-on-surface-variant leading-relaxed whitespace-pre-wrap">
                             {record.text}
                           </p>
                         </div>
                       )}
                     </div>
                   )
-                })
-              ) : (
-                <div className="text-center py-8">
-                  <p className="font-label text-xs text-slate-500">No transcripts recorded yet</p>
-                </div>
-              )}
-            </div>
-          </section>
-
-          {hasFacts && (
-            <div className="relative group">
-              <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
-              <div className="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
-                <div className="flex justify-between items-start mb-4">
-                  <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">AI EXTRACTION • GEMINI</span>
-                  <span className="material-symbols-outlined text-slate-500 text-sm">more_horiz</span>
-                </div>
-                <h4 className="font-headline font-bold text-lg mb-3">Lead Intelligence Update</h4>
-                <ul className="space-y-2">
-                  {memory.facts.slice(0, 4).map((fact, i) => (
-                    <li key={i} className="text-sm text-slate-300 flex gap-2">
-                      <span className="text-primary shrink-0">•</span> {fact}
-                    </li>
-                  ))}
-                </ul>
+                })}
               </div>
-            </div>
+            </section>
           )}
 
-          {hasNeeds && (
-            <div className="relative group">
-              <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-surface-container-highest border-4 border-background" />
-              <div className="glass-card p-6 rounded-xl border border-white/5 opacity-80 group-hover:opacity-100 group-hover:border-primary/10 transition-all">
-                <div className="mb-4">
-                  <span className="font-label text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded">REQUIREMENTS DETECTED</span>
-                </div>
-                <h4 className="font-headline font-bold text-lg mb-3">Specific Needs</h4>
-                <ul className="space-y-2">
-                  {memory.specific_needs.map((need, i) => (
-                    <li key={i} className="text-sm text-slate-300 flex gap-2">
-                      <span className="text-primary shrink-0">→</span> {need}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
-
-          {!hasHighlights && !hasFacts && (
-            <div className="relative group">
-              <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-primary border-4 border-background shadow-[0_0_0_4px_rgba(16,185,129,0.1)]" />
-              <div className="glass-card p-6 rounded-xl border border-white/5 group-hover:border-primary/20 transition-all">
-                <div className="flex justify-between items-start mb-4">
-                  <span className="font-label text-[10px] text-primary bg-primary/10 px-2 py-0.5 rounded">CONFERENCE CALL • 10:42 AM</span>
-                  <span className="material-symbols-outlined text-slate-500 text-sm">more_horiz</span>
-                </div>
-                <h4 className="font-headline font-bold text-lg mb-2">
-                  Final walk-through scheduled for {lead.viewingProperty || '124 Perry St'}.
-                </h4>
-                <div className="bg-surface-container-lowest p-4 rounded-lg">
-                  <p className="font-label text-sm text-on-surface-variant leading-relaxed italic">
-                    &ldquo;The natural light in the morning is a non-negotiable for my partner. Let&rsquo;s make sure the{' '}
-                    <span className="terminal-glow">penthouse</span> access is cleared by Thursday.&rdquo;
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {lead.note && !hasFacts && (
-            <div className="relative group">
-              <div className="absolute -left-[41px] top-4 w-4 h-4 rounded-full bg-surface-container-highest border-4 border-background" />
-              <div className="glass-card p-6 rounded-xl border border-white/5 opacity-80 group-hover:opacity-100 transition-all">
-                <div className="mb-4">
-                  <span className="font-label text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded">AI ANALYSIS • YESTERDAY</span>
-                </div>
-                <h4 className="font-headline font-bold text-lg mb-2">Portfolio Alignment Detected</h4>
-                <p className="text-sm text-slate-400">{lead.note}</p>
-              </div>
+          {/* Empty state — no AI data or transcripts yet */}
+          {!hasFacts && !hasHighlights && !lead.note && (
+            <div className="flex flex-col items-center justify-center py-10 text-center gap-3">
+              <span className="material-symbols-outlined text-4xl text-slate-600" style={{ fontVariationSettings: "'FILL' 1" }}>insights</span>
+              <p className="font-label text-xs text-slate-500 uppercase tracking-widest">No Intelligence Yet</p>
+              <p className="text-sm text-slate-600 max-w-xs">Start a call or send an email — Gemini will automatically extract key facts, needs, and strategy tips.</p>
             </div>
           )}
 
@@ -834,6 +854,24 @@ export default function LeadContext({ lead }: LeadContextProps) {
               })}
             </div>
           </div>
+
+          {/* AI Talking Points */}
+          {hasTips && (
+            <div className="p-4 rounded-xl border border-outline-variant/10 bg-surface-container-low/30 space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-primary text-sm" style={{ fontVariationSettings: "'FILL' 1" }}>record_voice_over</span>
+                <h3 className="font-label text-[10px] uppercase tracking-[0.2em] text-primary">AI Talking Points</h3>
+              </div>
+              <ul className="space-y-2.5">
+                {memory.suggested_tips.map((tip, i) => (
+                  <li key={i} className="flex gap-3 items-start">
+                    <span className="font-label text-[10px] text-primary bg-primary/10 rounded-full w-5 h-5 shrink-0 flex items-center justify-center font-bold mt-0.5">{i + 1}</span>
+                    <p className="text-xs text-slate-300 leading-relaxed">{tip}</p>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {/* Primary CTAs */}
           <button
@@ -1102,7 +1140,7 @@ export default function LeadContext({ lead }: LeadContextProps) {
                 {memory.transcript_highlights.slice(-3).map((line, i) => (
                   <div key={i} className="flex gap-3">
                     <span className="text-primary/50 shrink-0">↳</span>
-                    <p className="text-on-surface-variant">{line}</p>
+                    <p className="text-on-surface-variant">{typeof line === 'string' ? line : line.text}</p>
                   </div>
                 ))}
               </div>

@@ -42,8 +42,8 @@ function detectKeywords(text: string): { address: boolean; price: boolean } {
 
 async function runGeminiUpdate(leadId: string, transcriptText: string, isFinal = false) {
   try {
-    const lead = await queryOne<{ context_memory: Record<string, unknown>; name: string }>(
-      `SELECT context_memory, name FROM leads WHERE id = $1`,
+    const lead = await queryOne<{ id: string; context_memory: Record<string, unknown>; name: string }>(
+      `SELECT id, context_memory, name FROM leads WHERE id = $1`,
       [leadId]
     )
     if (!lead) return
