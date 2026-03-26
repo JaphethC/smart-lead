@@ -124,14 +124,6 @@ export default function LeadList({ selectedId, onSelect }: LeadListProps) {
             <span className="material-symbols-outlined">add</span>
           </button>
         </div>
-        <div className="relative">
-          <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-sm">search</span>
-          <input
-            className="w-full bg-surface-container-low border-none rounded-xl pl-10 pr-4 py-2 text-sm focus:ring-1 focus:ring-primary/20 placeholder-slate-600 font-body text-on-surface outline-none"
-            placeholder="Filter agents..."
-            type="text"
-          />
-        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto p-4 space-y-3">

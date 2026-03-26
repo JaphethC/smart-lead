@@ -41,3 +41,7 @@ IMAP_PORT = "993"
 IMAP_TLS = "true"
 GMAIL_APP_PASSWORD = "rqog wgbt ugvy swfq"
 GMAIL_USER = "campfireburro@gmail.com"
+
+[deployment]
+run = ["sh", "-c", "npm start"]
+deploymentTarget = "cloudrun"
