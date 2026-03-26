@@ -284,12 +284,13 @@ export default function LeadContext({ lead }: LeadContextProps) {
                 <label className="font-label text-[10px] uppercase tracking-widest text-slate-400 block mb-1.5">
                   Lead&apos;s Phone Number
                 </label>
-                <div className="relative" onClick={(e) => e.stopPropagation()}>
+                <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 material-symbols-outlined text-slate-500 text-base">person</span>
                   <input
                     type="tel"
                     value={callLeadPhone}
                     onChange={(e) => setCallLeadPhone(e.target.value)}
+                    onMouseDown={(e) => e.stopPropagation()}
                     placeholder="+1 (417) 555-0100"
                     autoFocus
                     className="w-full bg-surface-container border border-white/8 rounded-xl pl-9 pr-4 py-3 font-label text-sm text-on-surface placeholder-slate-600 focus:outline-none focus:border-primary/50 focus:ring-1 focus:ring-primary/30 transition-all"
